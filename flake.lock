@@ -42,19 +42,20 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": [
+          "nixpkgs"
+        ]
       },
       "locked": {
-        "lastModified": 1795016128,
-        "narHash": "sha256-eKNw997XkdrmXVw5Ob8CZ82QuaQkOZKFpTV0dUhVs0U=",
+        "lastModified": 1795362399,
+        "narHash": "sha256-iUbJYrSBeS4yJOFvPTsl/f7c2jke6mvrALNKP+klDKU=",
         "owner": "lambda-symbolics",
         "repo": "autolith",
-        "rev": "b24fc1438a1b3d75818344eb3bc5d36d701f3f92",
+        "rev": "66738e1aab03f3cd41a57e5083932609572c8e66",
         "type": "github"
       },
       "original": {
         "owner": "lambda-symbolics",
-        "ref": "lho/unfuck-tui",
         "repo": "autolith",
         "type": "github"
       }
@@ -231,11 +232,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794597681,
-        "narHash": "sha256-dteS+YYEOrbYupP9U8EvYxBNTTlf4Lup0ji51ubGv+I=",
+        "lastModified": 1795294473,
+        "narHash": "sha256-R/nreI9LwJkrzGMn1Ty5o+OUKFdONAFuF0rUq9kv4v4=",
         "owner": "amaanq",
         "repo": "helium-flake",
-        "rev": "698f12b0a5b93aa2c6b582779bdb683f0d8692a3",
+        "rev": "a3f2a905050e19c50d367260d4f732a142e1b369",
         "type": "github"
       },
       "original": {
@@ -375,22 +376,6 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1786348146,
-        "narHash": "sha256-we5zDEFfn8TgzeWKjKDMIjeQZ59omEPl23NIF+13/ys=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "d482ef84049d9b7276b83a06e4e4d76983830097",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "d482ef84049d9b7276b83a06e4e4d76983830097",
-        "type": "github"
-      }
-    },
-    "nixpkgs_2": {
-      "locked": {
         "lastModified": 1792502884,
         "narHash": "sha256-IoNisKcGbUjdd45qCqywGMCYmZ5EnkxezvLII0FWwNA=",
         "owner": "NixOS",
@@ -448,7 +433,7 @@
         "homebrew-core": "homebrew-core",
         "nix-darwin": "nix-darwin",
         "nixos-facter": "nixos-facter",
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs",
         "themes": "themes",
         "ublock": "ublock",
         "zmk-nix": "zmk-nix"

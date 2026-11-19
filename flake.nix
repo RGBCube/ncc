@@ -102,7 +102,8 @@
   };
 
   inputs.autolith = {
-    url = "github:lambda-symbolics/autolith/lho/unfuck-tui";
+    url = "github:lambda-symbolics/autolith";
+    inputs.nixpkgs.follows = "nixpkgs";
     inputs.flake-parts.follows = "flake-parts";
   };
 
