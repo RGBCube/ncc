@@ -10,197 +10,318 @@
         }:
         stdenv.mkDerivation {
           pname = "fast-workspace-switch";
-          version = "1.0.0";
+          version = "1.1.0";
 
-          src = writeText "fast-workspace-switch.c" /* c */ ''
-            #include <CoreGraphics/CoreGraphics.h>
+          # SLOP: START
+          src = writeText "fast-workspace-switch.m" /* objective-c */ ''
+            #import <AppKit/AppKit.h>
+            #include <dlfcn.h>
             #include <errno.h>
-            #include <inttypes.h>
-            #include <stdbool.h>
+            #include <float.h>
+            #include <mach/mach_time.h>
+            #include <signal.h>
             #include <stdint.h>
-            #include <stdio.h>
             #include <stdlib.h>
             #include <string.h>
-            #include <unistd.h>
+            #include <time.h>
 
-            static const useconds_t GESTURE_HOLD_MICROS = 15000;
-            static const useconds_t INTER_SWITCH_DELAY_MICROS = 50000;
-            static const double FLOAT_MIN_VALUE = 1.401298464324817e-45;
-            static const int32_t EXIT_STATUS_SUCCESS = 0;
-            static const int32_t EXIT_STATUS_FAILURE = 1;
+            enum {
+              PreferenceSetupMs = 250,
+              PhaseGapMs = 50,
+              GestureSettleMs = 150,
+            };
+
+            enum {
+              GestureEventType = 30,
+              GestureMarkerType = 29,
+              DockSwipeType = 23,
+              VelocityType = 9,
+              SwipeSourceMarker = 33231,
+              FixedPointScale = 65536,
+            };
 
             typedef enum {
-              GESTURE_PHASE_BEGAN = 1,
-              GESTURE_PHASE_ENDED = 4,
-            } GesturePhase;
+              GestureBegin = 1,
+              GestureChange = 2,
+              GestureEnd = 4,
+            } SwipePhase;
 
-            typedef enum {
-              DIRECTION_LEFT,
-              DIRECTION_RIGHT,
-            } Direction;
+            /* DockSwipe's private HID records, in Darwin's native little-endian format. */
+            typedef struct __attribute__((packed)) {
+              uint64_t timestamp, sender, options;
+              uint32_t count;
+            } HIDHeader;
 
-            typedef struct {
-              double magnitude;
-              int32_t magnitudeAsInt;
-              double gestureValue;
-            } SwipeValues;
+            typedef struct __attribute__((packed)) {
+              uint32_t size, type, options, depth;
+              int32_t x, y, z;
+              uint32_t mask;
+              uint16_t motion, flavor;
+              int32_t progress;
+            } DockSwipe;
 
-            static bool parseCount(const char *value, uint64_t *count) {
-              errno = 0;
-              char *end = NULL;
-              uintmax_t parsed = strtoumax(value, &end, 10);
+            typedef struct __attribute__((packed)) {
+              uint32_t size, type, options, depth;
+              int32_t x, y, z;
+            } Velocity;
 
-              if (errno != 0 || end == value || *end != '\0' || parsed == 0 || parsed > UINT64_MAX) {
-                return false;
-              }
+            _Static_assert(sizeof(HIDHeader) == 28, "Unexpected HID header layout");
+            _Static_assert(sizeof(DockSwipe) == 40, "Unexpected DockSwipe layout");
+            _Static_assert(sizeof(Velocity) == 28, "Unexpected velocity layout");
 
-              *count = (uint64_t)parsed;
-              return true;
+            static volatile sig_atomic_t interrupted;
+            static CFStringRef const gestureKey =
+                CFSTR("com.apple.trackpad.fourFingerHorizSwipeGesture");
+
+            static void onSignal(int number) {
+              interrupted = number;
             }
 
-            static CGEventRef createMarkerEvent(void) {
+            static void waitMilliseconds(unsigned milliseconds) {
+              struct timespec remaining = {
+                .tv_sec = milliseconds / 1000,
+                .tv_nsec = (milliseconds % 1000) * 1000000L,
+              };
+              while (nanosleep(&remaining, &remaining) && errno == EINTR) {}
+            }
+
+            static CGEventRef createSwipe(double magnitude, SwipePhase phase) {
               CGEventRef event = CGEventCreate(NULL);
-              if (event == NULL) {
-                return NULL;
-              }
+              if (!event) return NULL;
 
-              CGEventSetIntegerValueField(event, 0x37, 29);
-              CGEventSetIntegerValueField(event, 0x29, 33231);
-              return event;
-            }
+              uint64_t timestamp = mach_absolute_time();
+              double sign = magnitude < 0 ? -1 : 1;
+              double progress = phase == GestureBegin ? 0 : magnitude;
+              double velocity = sign * 150;
 
-            static SwipeValues swipeValuesForDirection(Direction direction) {
-              SwipeValues values;
-              values.magnitude = direction == DIRECTION_LEFT ? -2.25 : 2.25;
-              values.gestureValue = 200.0 * values.magnitude;
+              /* Field 0x87 stores the float's bits, not its integer conversion. */
+              float floatProgress = (float)progress;
+              int32_t progressBits;
+              memcpy(&progressBits, &floatProgress, sizeof(progressBits));
 
-              float magnitudeAsFloat = (float)values.magnitude;
-              memcpy(&values.magnitudeAsInt, &magnitudeAsFloat, sizeof(values.magnitudeAsInt));
-
-              return values;
-            }
-
-            static CGEventRef createSwipeEvent(const SwipeValues *values, GesturePhase phase) {
-              CGEventRef event = CGEventCreate(NULL);
-              if (event == NULL) {
-                return NULL;
-              }
-
-              CGEventSetIntegerValueField(event, 0x37, 30);
-              CGEventSetIntegerValueField(event, 0x6E, 23);
+              /* CGEvent's private gesture fields, matching the BTT-style sender. */
+              CGEventSetIntegerValueField(event, 0x37, GestureEventType);
+              CGEventSetIntegerValueField(event, 0x6e, DockSwipeType);
               CGEventSetIntegerValueField(event, 0x84, phase);
               CGEventSetIntegerValueField(event, 0x86, phase);
-              CGEventSetDoubleValueField(event, 0x7C, values->magnitude);
-              CGEventSetIntegerValueField(event, 0x87, values->magnitudeAsInt);
-              CGEventSetIntegerValueField(event, 0x7B, 1);
-              CGEventSetIntegerValueField(event, 0xA5, 1);
-              CGEventSetDoubleValueField(event, 0x77, FLOAT_MIN_VALUE);
-              CGEventSetDoubleValueField(event, 0x8B, FLOAT_MIN_VALUE);
-              CGEventSetIntegerValueField(event, 0x29, 33231);
+              CGEventSetDoubleValueField(event, 0x7c, progress);
+              CGEventSetIntegerValueField(event, 0x87, progressBits);
+              CGEventSetIntegerValueField(event, 0x7b, 1);  /* Motion */
+              CGEventSetIntegerValueField(event, 0xa5, 1);  /* Flags */
+              CGEventSetDoubleValueField(event, 0x77, FLT_TRUE_MIN);
+              CGEventSetDoubleValueField(event, 0x8b, FLT_TRUE_MIN);
+              CGEventSetIntegerValueField(event, 0x29, SwipeSourceMarker);
               CGEventSetIntegerValueField(event, 0x88, 0);
-
-              if (phase == GESTURE_PHASE_ENDED) {
-                CGEventSetDoubleValueField(event, 0x81, values->gestureValue);
-                CGEventSetDoubleValueField(event, 0x82, values->gestureValue);
+              CGEventSetDoubleValueField(event, 0x7d, 0.1);
+              CGEventSetDoubleValueField(event, 0x8a, 3);   /* Flavor */
+              CGEventSetDoubleValueField(event, 0xa9, (double)timestamp);
+              if (phase == GestureEnd) {
+                CGEventSetDoubleValueField(event, 0x81, velocity);
+                CGEventSetDoubleValueField(event, 0x82, velocity);
               }
 
-              return event;
+              struct __attribute__((packed)) {
+                HIDHeader header;
+                DockSwipe swipe;
+                Velocity velocity;
+              } payload = {
+                .header = {
+                  .timestamp = timestamp,
+                  .count = phase == GestureEnd ? 2 : 1,
+                },
+                .swipe = {
+                  .size = sizeof(DockSwipe),
+                  .type = DockSwipeType,
+                  .options = phase << 24,
+                  .x = (int32_t)(0.1 * FixedPointScale),
+                  .motion = 1,
+                  .flavor = 3,
+                  /* The begin record uses a signed one-unit fixed-point nudge. */
+                  .progress = phase == GestureBegin ? (int32_t)sign
+                                                   : (int32_t)(progress * FixedPointScale),
+                },
+                .velocity = {
+                  .size = sizeof(Velocity),
+                  .type = VelocityType,
+                  .depth = 1,
+                  .x = (int32_t)(velocity * FixedPointScale),
+                },
+              };
+              size_t payloadSize = sizeof(HIDHeader) + sizeof(DockSwipe);
+              if (phase == GestureEnd) payloadSize += sizeof(Velocity);
+
+              NSMutableData *data = [CFBridgingRelease(CGEventCreateData(NULL, event)) mutableCopy];
+              CFRelease(event);
+              if (!data) return NULL;
+
+              /* Private field 4205: big-endian length/tag, followed by the HID records. */
+              uint8_t fieldHeader[] = {
+                (uint8_t)(payloadSize >> 8), (uint8_t)payloadSize, 0x10, 0x6d,
+              };
+              [data appendBytes:fieldHeader length:sizeof(fieldHeader)];
+              [data appendBytes:&payload length:payloadSize];
+              return CGEventCreateFromData(NULL, (__bridge CFDataRef)data);
             }
 
-            static bool postSwipe(Direction direction) {
-              SwipeValues values = swipeValuesForDirection(direction);
-              CGEventRef beginMarkerEvent = createMarkerEvent();
-              CGEventRef beginSwipeEvent = createSwipeEvent(&values, GESTURE_PHASE_BEGAN);
-              if (beginMarkerEvent == NULL || beginSwipeEvent == NULL) {
-                fprintf(stderr, "Failed to create begin events.\n");
-                if (beginMarkerEvent != NULL) {
-                  CFRelease(beginMarkerEvent);
+            static BOOL postSwipe(double magnitude) {
+              CGEventRef marker = CGEventCreate(NULL);
+              if (!marker) return NO;
+              CGEventSetIntegerValueField(marker, 0x37, GestureMarkerType);
+              CGEventSetIntegerValueField(marker, 0x29, SwipeSourceMarker);
+
+              const SwipePhase phases[] = {GestureBegin, GestureChange, GestureEnd};
+              BOOL ok = YES;
+              for (size_t i = 0; i < sizeof(phases) / sizeof(phases[0]); i++) {
+                CGEventRef event = createSwipe(magnitude, phases[i]);
+                if (!event) {
+                  ok = NO;
+                  break;
                 }
-                if (beginSwipeEvent != NULL) {
-                  CFRelease(beginSwipeEvent);
-                }
-                return false;
+                CGEventPost(kCGSessionEventTap, event);
+                CGEventPost(kCGSessionEventTap, marker);
+                CFRelease(event);
+                if (phases[i] != GestureEnd) waitMilliseconds(PhaseGapMs);
               }
-
-              CGEventPost(kCGHIDEventTap, beginSwipeEvent);
-              CGEventPost(kCGHIDEventTap, beginMarkerEvent);
-
-              CFRelease(beginMarkerEvent);
-              CFRelease(beginSwipeEvent);
-
-              usleep(GESTURE_HOLD_MICROS);
-
-              CGEventRef endMarkerEvent = createMarkerEvent();
-              CGEventRef endSwipeEvent = createSwipeEvent(&values, GESTURE_PHASE_ENDED);
-              if (endMarkerEvent == NULL || endSwipeEvent == NULL) {
-                fprintf(stderr, "Failed to create end events.\n");
-                if (endMarkerEvent != NULL) {
-                  CFRelease(endMarkerEvent);
-                }
-                if (endSwipeEvent != NULL) {
-                  CFRelease(endSwipeEvent);
-                }
-                return false;
-              }
-
-              CGEventPost(kCGHIDEventTap, endSwipeEvent);
-              CGEventPost(kCGHIDEventTap, endMarkerEvent);
-
-              CFRelease(endMarkerEvent);
-              CFRelease(endSwipeEvent);
-
-              return true;
+              CFRelease(marker);
+              return ok;
             }
 
-            int32_t main(int32_t argc, char *argv[]) {
-              if (argc != 3) {
-                fprintf(stderr, "Usage: %s <left|right> <count>\n", argv[0]);
-                return EXIT_STATUS_FAILURE;
-              }
+            /* Scale gesture progress to the Space count on the pointer's display. */
+            static NSUInteger spacesUnderPointer(void) {
+              void *library = dlopen(
+                  "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight",
+                  RTLD_NOW | RTLD_LOCAL);
+              int (*connection)(void) = library ? dlsym(library, "SLSMainConnectionID") : NULL;
+              CFArrayRef (*copySpaces)(int) =
+                  library ? dlsym(library, "SLSCopyManagedDisplaySpaces") : NULL;
+              CFUUIDRef (*displayUUID)(CGDirectDisplayID) =
+                  dlsym(RTLD_DEFAULT, "CGDisplayCreateUUIDFromDisplayID");
+              if (!connection || !copySpaces || !displayUUID) return 2;
 
-              Direction direction;
-              if (strcmp(argv[1], "right") == 0) {
-                direction = DIRECTION_RIGHT;
-              } else if (strcmp(argv[1], "left") == 0) {
-                direction = DIRECTION_LEFT;
-              } else {
-                fprintf(stderr, "Invalid direction: %s. Use 'left' or 'right'.\n", argv[1]);
-                return EXIT_STATUS_FAILURE;
-              }
+              CGEventRef event = CGEventCreate(NULL);
+              if (!event) return 2;
+              CGPoint point = CGEventGetLocation(event);
+              CFRelease(event);
 
-              uint64_t count = 0;
-              if (!parseCount(argv[2], &count)) {
-                fprintf(stderr, "Invalid count: %s. Must be a positive integer.\n", argv[2]);
-                return EXIT_STATUS_FAILURE;
-              }
+              CGDirectDisplayID display;
+              uint32_t count;
+              if (CGGetDisplaysWithPoint(point, 1, &display, &count) || count != 1) return 2;
+              CFUUIDRef uuid = displayUUID(display);
+              if (!uuid) return 2;
+              NSString *displayName = CFBridgingRelease(CFUUIDCreateString(NULL, uuid));
+              CFRelease(uuid);
 
-              for (uint64_t i = 0; i < count; i++) {
-                if (i > 0) {
-                  usleep(INTER_SWITCH_DELAY_MICROS);
+              NSArray *displays = CFBridgingRelease(copySpaces(connection()));
+              for (NSDictionary *entry in displays) {
+                if ([entry[@"Display Identifier"] isEqual:displayName]) {
+                  return MAX([entry[@"Spaces"] count], 2);
                 }
+              }
+              return 2;
+            }
 
-                if (!postSwipe(direction)) {
-                  return EXIT_STATUS_FAILURE;
+            static BOOL synchronizePreferences(void) {
+              return CFPreferencesSynchronize(kCFPreferencesAnyApplication,
+                  kCFPreferencesCurrentUser, kCFPreferencesCurrentHost);
+            }
+
+            static BOOL setGesturePreference(id value) {
+              CFPreferencesSetValue(gestureKey, (__bridge CFPropertyListRef)value,
+                  kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost);
+              BOOL ok = synchronizePreferences();
+              [NSDistributedNotificationCenter.defaultCenter
+                  postNotificationName:@"4FHorizSwipeDidChangeNotification"
+                  object:nil userInfo:nil deliverImmediately:YES];
+              return ok;
+            }
+
+            static BOOL switchWorkspaces(double magnitude, uint64_t count) {
+              id original = CFBridgingRelease(CFPreferencesCopyValue(gestureKey,
+                  kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost));
+              BOOL needsOverride = ![original isEqual:@2];
+              BOOL attemptedSwipe = NO;
+              BOOL ok = YES;
+
+              @try {
+                if (needsOverride) {
+                  ok = setGesturePreference(@2);
+                  if (ok) waitMilliseconds(PreferenceSetupMs);
+                }
+                /* Finish a begun gesture, then stop before starting another. */
+                for (uint64_t i = 0; ok && !interrupted && i < count; i++) {
+                  if (i) waitMilliseconds(GestureSettleMs);
+                  if (interrupted) break;
+                  attemptedSwipe = YES;
+                  ok = postSwipe(magnitude);
+                }
+              } @finally {
+                /* Posting is asynchronous; allow the last gesture to settle. */
+                if (attemptedSwipe) waitMilliseconds(GestureSettleMs);
+                /* Restoring nil removes an originally absent key. */
+                if (needsOverride && !setGesturePreference(original)) {
+                  fputs("Could not synchronize restored gesture preference.\n", stderr);
+                  ok = NO;
                 }
               }
+              return ok;
+            }
 
-              return EXIT_STATUS_SUCCESS;
+            static BOOL parseCount(const char *text, uint64_t *count) {
+              if (!*text) return NO;
+              for (const char *p = text; *p; p++) {
+                if (*p < '0' || *p > '9') return NO;
+              }
+              errno = 0;
+              *count = strtoull(text, NULL, 10);
+              return !errno && *count > 0;
+            }
+
+            int main(int argc, char **argv) {
+              @autoreleasepool {
+                uint64_t count;
+                if (argc != 3 || (strcmp(argv[1], "left") && strcmp(argv[1], "right")) ||
+                    !parseCount(argv[2], &count)) {
+                  fprintf(stderr, "Usage: %s left|right COUNT\n", argv[0]);
+                  return 1;
+                }
+                signal(SIGINT, onSignal);
+                signal(SIGTERM, onSignal);
+                signal(SIGHUP, onSignal);
+
+                BOOL ok = NO;
+                @try {
+                  NSUInteger spaces = spacesUnderPointer();
+                  double direction = strcmp(argv[1], "left") == 0 ? 1 : -1;
+                  double magnitude = direction * 0.55 * (1 + 1.0 / (spaces - 1));
+                  if (!synchronizePreferences()) {
+                    fputs("Cannot read gesture preferences.\n", stderr);
+                    return 1;
+                  }
+                  ok = switchWorkspaces(magnitude, count);
+                } @catch (NSException *exception) {
+                  fprintf(stderr, "%s\n", exception.reason.UTF8String);
+                  ok = NO;
+                }
+                return interrupted ? 128 + interrupted : (ok ? 0 : 1);
+              }
             }
           '';
+          # SLOP: END
 
           dontUnpack = true;
           dontConfigure = true;
 
           buildPhase = /* bash */ ''
-            $CC -O2 -Wall -Wextra \
+            $CC -O2 -fobjc-arc -Wall -Wextra \
+              -framework AppKit \
               -framework CoreGraphics \
               -framework CoreFoundation \
               -o fast-workspace-switch $src
           '';
 
           installPhase = /* bash */ ''
-            mkdir -p $out/bin
-            install -m755 fast-workspace-switch $out/bin/
+            mkdir --parents "$out/bin"
+            install --mode=755 fast-workspace-switch "$out/bin/"
           '';
 
           meta = {
