@@ -1,10 +1,15 @@
-{ lib, ... }:
+{
+  lib,
+  self,
+  ...
+}:
 let
   inherit (lib.fixedPoints) fix;
   inherit (lib.attrsets)
     attrByPath
     attrNames
     filterAttrs
+    mapAttrs
     mapAttrsToList
     ;
   inherit (lib.lists)
@@ -30,12 +35,19 @@ let
     stringLength
     substring
     ;
-  inherit (lib.trivial) id warnIf throwIf;
+  inherit (lib.trivial)
+    id
+    isFunction
+    throwIf
+    warnIf
+    ;
   inherit (lib.types)
     attrsOf
     addCheck
     bool
     coercedTo
+    either
+    functionTo
     int
     ints
     lazyAttrsOf
@@ -47,6 +59,8 @@ let
     submodule
     ;
   inherit (lib.types.dns) name rrset;
+
+  forSystem = arguments: value: if isFunction value then value arguments else value;
 
   quote = value: ''"${escape [ ''"'' "\\" ] value}"'';
 
@@ -72,20 +86,35 @@ let
     rest: type: description:
     mkOption (rest // { inherit type description; });
 
+  mkRecord =
+    {
+      description,
+      elementType,
+      plural,
+      rdata,
+    }:
+    let
+      type = rrset <| (if plural then types.plural else nullOr) elementType;
+    in
+    mkOption {
+      inherit description;
+      type = either (functionTo type) type;
+      default = if plural then [ ] else null;
+    }
+    // {
+      _plural = plural;
+      _rdata = rdata;
+    };
+
   mkStringRecord =
     {
       plural ? true,
       rdata ? id,
     }:
     description:
-    mkOption {
-      type = rrset <| (if plural then types.plural else nullOr) str;
-      default = if plural then [ ] else null;
-      inherit description;
-    }
-    // {
-      _plural = plural;
-      _rdata = rdata;
+    mkRecord {
+      inherit description plural rdata;
+      elementType = str;
     };
 
   mkNameRecord =
@@ -94,14 +123,9 @@ let
       rdata ? name.render,
     }:
     description:
-    mkOption {
-      type = rrset <| (if plural then types.plural else nullOr) name;
-      default = if plural then [ ] else null;
-      inherit description;
-    }
-    // {
-      _plural = plural;
-      _rdata = rdata;
+    mkRecord {
+      inherit description plural rdata;
+      elementType = name;
     };
 
   mkAttrRecord =
@@ -109,14 +133,9 @@ let
       plural ? true,
     }:
     description: options: rdata:
-    mkOption {
-      inherit description;
-      type = rrset <| (if plural then types.plural else nullOr) <| submodule { inherit options; };
-      default = if plural then [ ] else null;
-    }
-    // {
-      _plural = plural;
-      _rdata = rdata;
+    mkRecord {
+      inherit description plural rdata;
+      elementType = submodule { inherit options; };
     };
 
   node = submodule (
@@ -383,7 +402,8 @@ let
       options.RECORDS = mkOption {
         readOnly = true;
         type =
-          listOf
+          functionTo
+          <| listOf
           <| submodule {
             imports = (rrset str).getSubModules;
 
@@ -392,15 +412,19 @@ let
           };
         description = "Every record owned by this node.";
         default =
+          arguments:
+          let
+            s = forSystem arguments;
+          in
           config
           |> filterAttrs (optionName: _: options ? ${optionName}._rdata)
           |> mapAttrsToList (
-            type: rrset:
+            type: value:
             (
               if options.${type}._plural then
-                rrset.rdata
-              else if rrset.rdata != null then
-                singleton rrset.rdata
+                (s value).rdata
+              else if (s value).rdata != null then
+                singleton (s value).rdata
               else
                 [ ]
             )
@@ -408,7 +432,7 @@ let
               owner = config.FQDN;
               inherit type;
 
-              inherit (rrset) class ttl;
+              inherit (s value) class ttl;
               rdata = options.${type}._rdata rdata;
             })
           )
@@ -416,7 +440,7 @@ let
           |> (
             records:
             # A CNAME forbids any other data at its name.
-            if config.CNAME.rdata != null && length records > 1 then
+            if (s config.CNAME).rdata != null && length records > 1 then
               throw "The name ${name.render config.FQDN} declares a CNAME record next to other records."
             else
               records
@@ -428,34 +452,40 @@ let
         type = self.options.RECORDS.type;
         description = "Every record in this zone.";
         default =
+          arguments:
           let
+            s = forSystem arguments;
+
             walk =
               currentNode:
-              (currentNode.RECORDS |> filter (entry: entry.type != "DS"))
+              (s currentNode.RECORDS |> filter (entry: entry.type != "DS"))
               ++ (
                 currentNode
                 |> filterAttrs (optionName: _: !(options ? ${optionName}))
                 |> mapAttrsToList (
                   _: childNode:
-                  if childNode.SOA.rdata == null then
+                  if (s childNode.SOA).rdata == null then
                     walk childNode
-                    ++ optionals (childNode.NS.rdata != [ ]) (childNode.RECORDS |> filter (entry: entry.type == "DS"))
+                    ++ optionals ((s childNode.NS).rdata != [ ]) (
+                      s childNode.RECORDS |> filter (entry: entry.type == "DS")
+                    )
                   else
                     # childNode is a new zone. This expression is for records to the parent,
                     # so only take the parts required for delegation. Which are NS records
                     # and A/AAAA of the targets of those NS records.
 
                     # All NS and DS records
-                    (childNode.RECORDS |> filter (entry: entry.type == "NS" || entry.type == "DS"))
+                    (s childNode.RECORDS |> filter (entry: entry.type == "NS" || entry.type == "DS"))
 
                     # All NS records' A and AAAA contents.
                     ++ (
-                      childNode.NS.rdata
+                      (s childNode.NS).rdata
                       |> concatMap (
                         nsName:
                         # Only if ns contents are in-bailiwick.
                         optionals (take (length childNode.FQDN) nsName == childNode.FQDN) (
                           (childNode |> attrByPath (nsName |> drop (length childNode.FQDN)) { }).RECORDS or [ ]
+                          |> s
                           |> filter ({ type, ... }: type == "A" || type == "AAAA")
                           |> (
                             glue:
@@ -475,23 +505,38 @@ let
           in
           walk config
           |> warnIf (
-            config.SOA.rdata == null
+            (s config.SOA).rdata == null
           ) "records of zone '${name.render config.FQDN}' which does not declare an authority were evaluated"
           |> throwIf (
-            config.SOA.rdata != null && config.NS.rdata == [ ]
+            (s config.SOA).rdata != null && (s config.NS).rdata == [ ]
           ) "zone '${name.render config.FQDN}' declares a SOA but no NS records.";
       };
 
       options.ZONE_RECORDS_RENDERED = mkOption {
         readOnly = true;
-        type = nullOr str;
-        description = "The BIND zone file body for this zone, null when this node does not define a SOA.";
+        type = functionTo str;
+        description = "The BIND zone file body for this zone.";
         default =
+          arguments:
           config.ZONE_RECORDS
+          |> forSystem arguments
           |> map (
             entry: "${name.render entry.owner} ${entry.ttl} ${entry.class} ${entry.type} ${entry.rdata}"
           )
           |> concatLines;
+      };
+
+      options._FOR_SYSTEM = mkOption {
+        internal = true;
+        readOnly = true;
+        type = functionTo raw;
+        description = "Evaluate this DNS node and its children with the perSystem arguments.";
+        default =
+          arguments:
+          config
+          |> mapAttrs (
+            field: value: if options ? ${field} then forSystem arguments value else value._FOR_SYSTEM arguments
+          );
       };
     })
   );
@@ -502,4 +547,10 @@ in
     default = { };
     # TODO: description.
   };
+
+  config.perSystem =
+    { config, ... }:
+    {
+      legacyPackages.dns = self.dns._FOR_SYSTEM config.allModuleArgs;
+    };
 }
