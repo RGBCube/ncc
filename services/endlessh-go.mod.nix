@@ -1,4 +1,7 @@
-{ self, ... }:
+{ lib, self, ... }:
+let
+  inherit (lib.options) getChildOptions;
+in
 {
   flake.serviceModules.endlessh-go =
     {
@@ -289,7 +292,7 @@
                 value = cfg.settings.${name};
               in
               if value == null || value == [ ] then
-                fromJSON (options.endlessh-go.settings.type.getSubOptions [ ]).${name}.defaultText.text
+                fromJSON (getChildOptions options.endlessh-go.settings).${name}.defaultText.text
               else
                 value;
 

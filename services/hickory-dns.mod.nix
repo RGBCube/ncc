@@ -1,4 +1,7 @@
-{ self, ... }:
+{ lib, self, ... }:
+let
+  inherit (lib.options) getChildOptions;
+in
 {
   flake.serviceModules.hickory-dns =
     {
@@ -495,7 +498,7 @@
               if cfg.settings.${name} != null then
                 cfg.settings.${name}
               else
-                toInt (options.hickory-dns.settings.type.getSubOptions [ ]).${name}.defaultText.text;
+                toInt (getChildOptions options.hickory-dns.settings).${name}.defaultText.text;
 
             # An entry for each family that has listeners.
             onActive = protocols: {

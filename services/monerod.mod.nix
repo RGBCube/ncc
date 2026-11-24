@@ -1,4 +1,7 @@
-{ self, ... }:
+{ lib, self, ... }:
+let
+  inherit (lib.options) getChildOptions;
+in
 {
   flake.serviceModules.monerod =
     {
@@ -854,7 +857,7 @@
                 if cfg.settings.${name} != null then
                   cfg.settings.${name}
                 else
-                  toInt (options.monerod.settings.type.getSubOptions [ ]).${name}.defaultText.text;
+                  toInt (getChildOptions options.monerod.settings).${name}.defaultText.text;
 
               # A TCP listener on the given family, bound only when its address is set.
               listener =
