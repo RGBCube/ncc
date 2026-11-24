@@ -5,6 +5,7 @@ let
     attrByPath
     filterAttrs
     mapAttrsToList
+    unionOfDisjoint
     ;
   inherit (lib.lists)
     concatLists
@@ -35,6 +36,7 @@ let
   inherit (lib.types)
     attrsOf
     addCheck
+    enum
     bool
     coercedTo
     either
@@ -42,13 +44,12 @@ let
     int
     ints
     listOf
-    nullOr
     oneOf
     raw
     str
     submodule
     ;
-  inherit (lib.types.dns) name rrset;
+  inherit (lib.types.dns) name;
 
   forSystem = arguments: value: if isFunction value then value arguments else value;
 
@@ -63,14 +64,28 @@ let
     else
       2 * weight flag (bit - 1);
 
-  types.plural =
-    element:
-    coercedTo (
-      addCheck raw (value: value != [ ] && element.check value)
-      // {
-        inherit (element) description;
-      }
-    ) singleton (listOf element);
+  types.rrset =
+    rdataAttrs:
+    coercedTo raw (
+      value: if value._type or "" == "rrset" then removeAttrs value [ "_type" ] else { rdata = value; }
+    )
+    <| submodule {
+      options.ttl = mkOption {
+        type = str;
+        default = "1h";
+        description = "The time to live.";
+      };
+      options.class = mkOption {
+        type = enum [
+          "IN"
+          "CH"
+          "HS"
+        ];
+        default = "IN";
+        description = "The DNS class.";
+      };
+      options.rdata = mkOption <| unionOfDisjoint rdataAttrs { description = "The data."; };
+    };
 
   mkOption' =
     rest: type: description:
@@ -84,15 +99,26 @@ let
       rdata,
     }:
     let
-      type = rrset <| (if plural then types.plural else nullOr) elementType;
+      type = types.rrset {
+        type =
+          coercedTo (
+            # An empty list means no records, not a single root name.
+            addCheck raw (value: value != [ ] && elementType.check value)
+            // {
+              inherit (elementType) description;
+            }
+          ) singleton
+          <| listOf elementType;
+
+        apply = items: throwIf (!plural && length items > 1) "Expected at most one RDATA item." items;
+      };
     in
     mkOption {
       inherit description;
       type = either (functionTo type) type;
-      default = if plural then [ ] else null;
+      default = [ ];
     }
     // {
-      _plural = plural;
       _rdata = rdata;
     };
 
@@ -379,7 +405,7 @@ in
           functionTo
           <| listOf
           <| submodule {
-            imports = (rrset str).getSubModules;
+            imports = (types.rrset { type = str; }).getSubModules;
 
             options.owner = mkOption' { } name "The absolute owner name as a root-first label path.";
             options.type = mkOption' { } str "The DNS record type.";
@@ -394,14 +420,7 @@ in
           |> filterAttrs (optionName: _: options ? ${optionName}._rdata)
           |> mapAttrsToList (
             type: value:
-            (
-              if options.${type}._plural then
-                (s value).rdata
-              else if (s value).rdata != null then
-                singleton (s value).rdata
-              else
-                [ ]
-            )
+            (s value).rdata
             |> map (rdata: {
               owner = config.FQDN;
               inherit type;
@@ -414,7 +433,7 @@ in
           |> (
             records:
             # A CNAME forbids any other data at its name.
-            if (s config.CNAME).rdata != null && length records > 1 then
+            if (s config.CNAME).rdata != [ ] && length records > 1 then
               throw "The name ${name.render config.FQDN} declares a CNAME record next to other records."
             else
               records
@@ -437,7 +456,7 @@ in
                 currentNode._CHILDREN
                 |> mapAttrsToList (
                   _: childNode:
-                  if (s childNode.SOA).rdata == null then
+                  if (s childNode.SOA).rdata == [ ] then
                     walk childNode
                     ++ optionals ((s childNode.NS).rdata != [ ]) (
                       s childNode.RECORDS |> filter (entry: entry.type == "DS")
@@ -478,10 +497,10 @@ in
           in
           walk config
           |> warnIf (
-            (s config.SOA).rdata == null
+            (s config.SOA).rdata == [ ]
           ) "records of zone '${name.render config.FQDN}' which does not declare an authority were evaluated"
           |> throwIf (
-            (s config.SOA).rdata != null && (s config.NS).rdata == [ ]
+            (s config.SOA).rdata != [ ] && (s config.NS).rdata == [ ]
           ) "zone '${name.render config.FQDN}' declares a SOA but no NS records.";
       };
 
