@@ -1,6 +1,39 @@
-{ self, inputs, ... }:
 {
-  commonModules.nix =
+  self,
+  inputs,
+  lib,
+  ...
+}:
+let
+  inherit (lib.dns) concatMapTree;
+  inherit (lib.lists) singleton;
+  inherit (lib.modules) mkDefault;
+  inherit (lib.options) mkOption mkSubmoduleOption;
+  inherit (lib.types) nullOr submodule;
+  inherit (lib.types.dns) name;
+in
+{
+  options.flake.dns = mkSubmoduleOption { } (
+    { config, ... }:
+    {
+      options.BUILDER = mkOption {
+        type =
+          nullOr
+          <| submodule {
+            imports =
+              (lib.nixosSystem {
+                modules = singleton { _module.check = false; };
+              }).options.nix.buildMachines.type.nestedTypes.elemType.getSubModules;
+
+            hostName = mkDefault (config.FQDN |> name.render);
+          };
+        default = null;
+        description = "Configuration for using this node as a Nix remote builder.";
+      };
+    }
+  );
+
+  config.commonModules.nix =
     {
       config,
       lib,
@@ -38,9 +71,7 @@
 
       nix.distributedBuilds = config.nix.buildMachines != [ ];
       nix.buildMachines =
-        self.machines
-        |> filterAttrs (_: { builder, ... }: builder.enable)
-        |> mapAttrsToList (_: { builder, ... }: removeAttrs builder <| singleton "enable");
+        self.dns |> concatMapTree ({ BUILDER, ... }: optional (BUILDER != null) BUILDER);
 
       nix.channel.enable = false;
 
@@ -80,8 +111,8 @@
       };
     };
 
-  flake.nixosModules.default = self.nixosModules.nix;
-  flake.nixosModules.nix =
+  config.flake.nixosModules.default = self.nixosModules.nix;
+  config.flake.nixosModules.nix =
     { lib, ... }:
     let
       inherit (lib.lists) singleton;
@@ -95,8 +126,8 @@
       };
     };
 
-  flake.darwinModules.default = self.darwinModules.nix;
-  flake.darwinModules.nix =
+  config.flake.darwinModules.default = self.darwinModules.nix;
+  config.flake.darwinModules.nix =
     { lib, ... }:
     let
       inherit (lib.lists) singleton;
