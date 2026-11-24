@@ -1,11 +1,18 @@
 { self }:
 let
-  inherit (self.lists) all reverseList;
+  inherit (self.attrsets)
+    attrValues
+    mapAttrs
+    removeAttrs
+    ;
+  inherit (self.lists) all concatLists reverseList;
   inherit (self.strings) concatStringsSep match;
   inherit (self.options) mkOption;
+  inherit (self.trivial) const;
   inherit (self.types)
     addCheck
     coercedTo
+    deferredModule
     enum
     listOf
     raw
@@ -15,6 +22,16 @@ let
   inherit (self.types.dns) label;
 in
 {
+  dns.foldTree =
+    function:
+    let
+      walk = node: function node (node._CHILDREN |> mapAttrs (const walk));
+    in
+    walk;
+
+  dns.concatMapTree =
+    function: self.dns.foldTree (node: children: function node ++ concatLists (attrValues children));
+
   types.dns.rrset =
     rdataType:
     coercedTo raw (
