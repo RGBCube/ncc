@@ -1,7 +1,72 @@
-{ self, ... }:
 {
-  flake.homeModules.default = self.homeModules.ssh-client;
-  flake.homeModules.ssh-client =
+  self,
+  lib,
+  options,
+  ...
+}:
+let
+  inherit (lib) toFile;
+  inherit (lib.attrsets) unionOfDisjoint;
+  inherit (lib.options) getChildOptions mkOption mkSubmoduleOption;
+  inherit (lib.strings) match;
+  inherit (lib.trivial) const id throwIfNot;
+  inherit (lib.types)
+    nullOr
+    port
+    str
+    submodule
+    ;
+  inherit (lib.types.dns) name;
+in
+{
+  options.flake.dns = mkSubmoduleOption { } {
+    options.SSH = mkOption {
+      type =
+        nullOr
+        <| submodule {
+          options.User = mkOption {
+            type = nullOr str;
+            default = null;
+            description = "The user to log in as.";
+          };
+
+          options.Port = mkOption {
+            type = nullOr port;
+            default = null;
+            description = "The port number to connect on the remote host.";
+          };
+
+          options.UserKnownHostsFile =
+            mkOption {
+              type = nullOr str;
+              default = null;
+              description = "The host public key in OpenSSH format.";
+            }
+            |> unionOfDisjoint {
+              _apply =
+                { FQDN, SSH, ... }:
+                key:
+                throwIfNot (match "[^\n]+" key != null)
+                  "SSH.UserKnownHostsFile for `${name.render FQDN}` must be a public key without a trailing newline."
+                <| toFile "known_hosts" ''
+                  ${
+                    # OpenSSH does not check [example.com.]:22 even if it's explicitly configured to use port 22.
+                    # Terrific, really. So we have to hard code this for port 22 too.
+                    if SSH.Port == null || SSH.Port == 22 then
+                      name.render FQDN
+                    else
+                      "[${name.render FQDN}]:${toString SSH.Port}"
+                  } ${key}
+                '';
+            };
+        };
+      default = null;
+      description = "SSH client settings for this node.";
+    };
+  };
+
+  config.flake.homeModules.default = self.homeModules.ssh-client;
+  config.flake.homeModules.ssh-client =
     {
       config,
       lib,
@@ -10,9 +75,11 @@
     }:
     let
       inherit (lib.attrsets) filterAttrs mapAttrs;
+      inherit (lib.dns) concatMapTree;
       inherit (lib.generators) toSSHConfig;
-      inherit (lib.lists) singleton;
-      inherit (lib.meta) getExe';
+      inherit (lib.lists) foldl' optional singleton;
+
+      dnsSsh = getChildOptions (getChildOptions (getChildOptions options.flake).dns).SSH;
     in
     {
       packages = singleton pkgs.openssh;
@@ -21,22 +88,20 @@
 
       xdg.config.files."ssh/config".generator = toSSHConfig;
       xdg.config.files."ssh/config".value.Host =
-        (
-          self.machines
-          |> filterAttrs (_: { ssh, ... }: ssh.enable)
-          |> mapAttrs (
-            _:
-            { ssh, ... }:
-            {
-              User = ssh.user;
-              HostName = ssh.hostName;
-              Port = ssh.port;
-              KnownHostsCommand = ''${getExe' pkgs.uutils-coreutils-noprefix "echo"} "%H ${ssh.key}"'';
-            }
-          )
+        self.dns
+        |> concatMapTree (
+          { FQDN, SSH, ... }@node:
+          optional (SSH != null) {
+            ${FQDN |> name.render} =
+              SSH
+              |> filterAttrs (_: value: value != null)
+              |> mapAttrs (name: dnsSsh.${name}._apply or (const id) <| node);
+          }
         )
-        // {
+        |> foldl' unionOfDisjoint {
           "*" = {
+            VerifyHostKeyDNS = true;
+
             SetEnv = "COLORTERM=truecolor TERM=xterm-256color";
 
             ControlMaster = "auto";
@@ -46,8 +111,8 @@
         };
     };
 
-  flake.homeModules.desktop = self.homeModules.ssh-client-desktop;
-  flake.homeModules.ssh-client-desktop =
+  config.flake.homeModules.desktop = self.homeModules.ssh-client-desktop;
+  config.flake.homeModules.ssh-client-desktop =
     { pkgs, lib, ... }:
     let
       inherit (lib.lists) singleton;
@@ -58,12 +123,12 @@
       xdg.config.files."nushell/aliases.nu".value.mosh = "mosh --no-init";
     };
 
-  flake.nixosModules.default.imports = [
+  config.flake.nixosModules.default.imports = [
     self.nixosModules.ssh-server
     self.nixosModules.ssh-agent
   ];
 
-  flake.nixosModules.ssh-server =
+  config.flake.nixosModules.ssh-server =
     {
       config,
       lib,
@@ -100,8 +165,8 @@
       users.users.root.openssh.authorizedKeys.keys = self.ssh-keys-admin;
     };
 
-  flake.nixosModules.server = self.nixosModules.endlessh-go;
-  flake.nixosModules.endlessh-go =
+  config.flake.nixosModules.server = self.nixosModules.endlessh-go;
+  config.flake.nixosModules.endlessh-go =
     {
       config,
       lib,
@@ -151,7 +216,7 @@
       };
     };
 
-  commonModules.ssh-agent =
+  config.commonModules.ssh-agent =
     {
       config,
       lib,
@@ -188,7 +253,7 @@
       };
     };
 
-  flake.nixosModules.ssh-agent =
+  config.flake.nixosModules.ssh-agent =
     { config, lib, ... }:
     let
       inherit (lib.attrsets) attrNames filterAttrs getAttr;
@@ -209,8 +274,8 @@
       };
     };
 
-  flake.darwinModules.default = self.darwinModules.ssh-agent;
-  flake.darwinModules.ssh-agent =
+  config.flake.darwinModules.default = self.darwinModules.ssh-agent;
+  config.flake.darwinModules.ssh-agent =
     { config, lib, ... }:
     let
       inherit (lib.lists) singleton;
