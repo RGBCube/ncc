@@ -74,7 +74,7 @@ in
   (
     { lib, ... }:
     let
-      inherit (lib.filesystem) listFilesRecursive;
+      inherit (lib.filesystem) listFilesRecursive baseNameOf;
       inherit (lib.lists) filter;
       inherit (lib.strings) hasSuffix;
     in
@@ -85,6 +85,14 @@ in
         "x86_64-linux"
       ];
 
-      imports = listFilesRecursive ./. |> filter (hasSuffix ".mod.nix");
+      imports =
+        listFilesRecursive ./.
+        |> filter (
+          path:
+          let
+            name = baseNameOf path;
+          in
+          name == "mod.nix" || hasSuffix ".mod.nix" name
+        );
     }
   )
