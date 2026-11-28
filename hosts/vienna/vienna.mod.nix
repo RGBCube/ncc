@@ -1,17 +1,10 @@
-{
-  self,
-  lib,
-  ...
-}:
-let
-  inherit (lib.attrsets) getAttr;
-in
+{ self, ... }:
 {
   flake.dns.software.hate.host.vienna =
-    { config, ... }:
+    { config, ... }@dnsArguments:
     {
-      A = config.SYSTEM.config.networking.interfaces.enp4s0.ipv4.addresses |> map (getAttr "address");
-      AAAA = config.SYSTEM.config.networking.interfaces.enp4s0.ipv6.addresses |> map (getAttr "address");
+      A = "152.53.2.105";
+      AAAA = "2a0a:4cc0:0:12d9::1";
 
       SSH.User = "root";
       SSH.Port = 2222;
@@ -21,7 +14,7 @@ in
       SYSTEM.module =
         { config, lib, ... }:
         let
-          inherit (lib.lists) singleton;
+          inherit (lib.lists) head singleton;
         in
         {
           imports = [
@@ -41,13 +34,14 @@ in
               interface = "enp4s0";
             };
 
+            # We define the addresses in DNS and refer to them here to make eval significantly faster.
             interfaces.enp4s0 = {
               ipv4.addresses = singleton {
-                address = "152.53.2.105";
+                address = head dnsArguments.config.A.rdata;
                 prefixLength = 22;
               };
               ipv6.addresses = singleton {
-                address = "2a0a:4cc0:0:12d9::1";
+                address = head dnsArguments.config.AAAA.rdata;
                 prefixLength = 64;
               };
             };
