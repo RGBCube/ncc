@@ -31,7 +31,7 @@ let
       system,
       pkgs,
     }:
-    pkgs.writeText "deployment-helpers.nu" /* nu */ ''
+    pkgs.writeText ((config.FQDN ++ singleton "deployment-helpers" |> name.render) + "nu") /* nu */ ''
       export const system = "/nix/var/nix/profiles/system" | path parse
 
       export def is-local [] {
@@ -147,7 +147,7 @@ in
           |> mapNullable (
             system:
             { pkgs, ... }:
-            pkgs.writers.writeNuBin "deploy-${last config.FQDN}" /* nu */ ''
+            pkgs.writers.writeNuBin (config.FQDN ++ singleton "deploy" |> name.render) /* nu */ ''
               use ${prelude { inherit config system pkgs; }} *
 
               def main [--action: string = "switch"] {
@@ -183,7 +183,7 @@ in
           |> mapNullable (
             system:
             { pkgs, ... }:
-            pkgs.writers.writeNuBin "rollback-${last config.FQDN}" /* nu */ ''
+            pkgs.writers.writeNuBin (config.FQDN ++ singleton "rollback" |> name.render) /* nu */ ''
               use ${prelude { inherit config system pkgs; }} *
 
               def input-version [] {
@@ -256,7 +256,7 @@ in
             system:
             getAttr system.class {
               darwin = null;
-              nixos = system.pkgs.writers.writeNuBin "install-${system.config.networking.hostName}" /* nu */ ''
+              nixos = system.pkgs.writers.writeNuBin (config.FQDN ++ singleton "install" |> name.render) /* nu */ ''
                 def main [] {
                   let mountpoint = "/mnt"
 

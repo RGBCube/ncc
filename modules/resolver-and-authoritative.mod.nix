@@ -119,7 +119,7 @@ in
                 config.zones
                 |> map (zone: {
                   zone = zone.FQDN |> name.render;
-                  file = zone.ZONE_RECORDS_RENDERED |> pkgs.writeText "zone";
+                  file = zone.ZONE_RECORDS_RENDERED |> pkgs.writeText (zone.FQDN ++ singleton "zone" |> name.render);
 
                   zone_type = "Primary";
                   axfr_policy = "AllowAll";

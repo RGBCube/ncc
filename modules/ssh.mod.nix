@@ -58,7 +58,7 @@ in
                   key:
                   throwIfNot (match "[^\n]+" key != null)
                     "SSH.UserKnownHostsFile for `${name.render FQDN}` must be a public key without a trailing newline."
-                  <| toFile "known_hosts" ''
+                  <| toFile (FQDN ++ singleton "known-hosts" |> name.render) ''
                     ${
                       # OpenSSH does not check [example.com.]:22 even if it's explicitly configured to use port 22.
                       # Terrific, really. So we have to hard code this for port 22 too.
@@ -78,7 +78,7 @@ in
         { pkgs, ... }:
         importJSON
         <| pkgs.stdenvNoCC.mkDerivation {
-          name = "sshfp.json";
+          name = config.FQDN ++ singleton "sshfp" |> name.render;
 
           publicKey = config.SSH.UserKnownHostsFile;
           passAsFile = singleton "publicKey";
