@@ -7,11 +7,11 @@ in
     {
       config,
       lib,
-      name,
       options,
       ...
     }:
     let
+      inherit (lib) toFile;
       inherit (lib.attrsets)
         filterAttrs
         isAttrs
@@ -51,6 +51,7 @@ in
         submodule
         toml
         ;
+      inherit (lib.types.dns) name;
 
       cfg = config.hickory-dns;
 
@@ -86,6 +87,12 @@ in
             ];
           default = null;
           description = "Optional hickory-dns log level flag.";
+        };
+
+        zones = mkOption {
+          type = listOf raw;
+          default = [ ];
+          description = "DNS zones this server is the primary of.";
         };
 
         settings = mkOption {
@@ -472,6 +479,15 @@ in
       };
 
       config = {
+        hickory-dns.settings.zones =
+          cfg.zones
+          |> map (zone: {
+            zone = zone.FQDN |> name.render;
+            file = zone.ZONE_RECORDS_RENDERED |> toFile (zone.FQDN ++ singleton "zone" |> name.render);
+
+            zone_type = "Primary";
+          });
+
         configData."hickory-dns.toml".source =
           cfg.tomlFormat.generate "hickory-dns.toml" <| cleanToml cfg.settings;
 

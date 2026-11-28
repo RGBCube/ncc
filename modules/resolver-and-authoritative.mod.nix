@@ -89,44 +89,23 @@ in
       ...
     }:
     let
-      inherit (lib.lists) map singleton;
-      inherit (lib.options) mkOption;
-      inherit (lib.types) listOf raw;
-      inherit (lib.types.dns) name;
+      inherit (lib.lists) singleton;
     in
     {
-      system.services.authoritative =
-        { config, ... }:
-        {
-          imports = singleton self.serviceModules.hickory-dns;
+      system.services.authoritative = {
+        imports = singleton self.serviceModules.hickory-dns;
 
-          options.zones = mkOption {
-            type = listOf raw;
-            default = [ ];
-            description = "DNS zones this node is the primary of.";
-          };
+        hickory-dns = {
+          package = mkPackage { inherit pkgs lib; };
+          tomlFormat = pkgs.formats.toml { };
 
-          config.hickory-dns = {
-            package = mkPackage { inherit pkgs lib; };
-            tomlFormat = pkgs.formats.toml { };
-
-            settings = {
-              listen_addrs_ipv4 = singleton "0.0.0.0";
-              listen_addrs_ipv6 = singleton "::";
-              listen_port = 53;
-
-              zones =
-                config.zones
-                |> map (zone: {
-                  zone = zone.FQDN |> name.render;
-                  file = zone.ZONE_RECORDS_RENDERED |> pkgs.writeText (zone.FQDN ++ singleton "zone" |> name.render);
-
-                  zone_type = "Primary";
-                  axfr_policy = "AllowAll";
-                });
-            };
+          settings = {
+            listen_addrs_ipv4 = singleton "0.0.0.0";
+            listen_addrs_ipv6 = singleton "::";
+            listen_port = 53;
           };
         };
+      };
     };
 
   flake.nixosModules.authoritative =

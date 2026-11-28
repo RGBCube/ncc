@@ -45,7 +45,7 @@ in
               self.nixosModules.authoritative
             ];
 
-            system.services.authoritative.zones =
+            system.services.authoritative.hickory-dns.zones =
               singleton
                 self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.dns.software.hate;
 

@@ -30,17 +30,9 @@ in
     { lib, pkgs, ... }:
     let
       inherit (lib.lists) singleton;
-      inherit (lib.types.dns) name;
-
-      zone = self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.dns.software.hate;
     in
     {
-      system.services.resolver.hickory-dns.settings.zones = singleton {
-        zone = zone.FQDN |> name.render;
-        file = zone.ZONE_RECORDS_RENDERED |> pkgs.writeText (zone.FQDN ++ singleton "zone" |> name.render);
-
-        zone_type = "Primary";
-        axfr_policy = "AllowAll";
-      };
+      system.services.resolver.hickory-dns.zones =
+        singleton self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.dns.software.hate;
     };
 }
