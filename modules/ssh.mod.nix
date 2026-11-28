@@ -7,9 +7,17 @@
 let
   inherit (lib) toFile;
   inherit (lib.attrsets) unionOfDisjoint;
+  inherit (lib.lists) singleton;
+  inherit (lib.meta) getExe';
+  inherit (lib.modules) mkIf;
   inherit (lib.options) getChildOptions mkOption mkSubmoduleOption;
   inherit (lib.strings) match;
-  inherit (lib.trivial) const id throwIfNot;
+  inherit (lib.trivial)
+    const
+    id
+    importJSON
+    throwIfNot
+    ;
   inherit (lib.types)
     nullOr
     port
@@ -19,51 +27,77 @@ let
   inherit (lib.types.dns) name;
 in
 {
-  options.flake.dns = mkSubmoduleOption { } {
-    options.SSH = mkOption {
-      type =
-        nullOr
-        <| submodule {
-          options.User = mkOption {
-            type = nullOr str;
-            default = null;
-            description = "The user to log in as.";
-          };
-
-          options.Port = mkOption {
-            type = nullOr port;
-            default = null;
-            description = "The port number to connect on the remote host.";
-          };
-
-          options.UserKnownHostsFile =
-            mkOption {
+  options.flake.dns = mkSubmoduleOption { } (
+    { config, ... }:
+    {
+      options.SSH = mkOption {
+        type =
+          nullOr
+          <| submodule {
+            options.User = mkOption {
               type = nullOr str;
               default = null;
-              description = "The host public key in OpenSSH format.";
-            }
-            |> unionOfDisjoint {
-              _apply =
-                { FQDN, SSH, ... }:
-                key:
-                throwIfNot (match "[^\n]+" key != null)
-                  "SSH.UserKnownHostsFile for `${name.render FQDN}` must be a public key without a trailing newline."
-                <| toFile "known_hosts" ''
-                  ${
-                    # OpenSSH does not check [example.com.]:22 even if it's explicitly configured to use port 22.
-                    # Terrific, really. So we have to hard code this for port 22 too.
-                    if SSH.Port == null || SSH.Port == 22 then
-                      name.render FQDN
-                    else
-                      "[${name.render FQDN}]:${toString SSH.Port}"
-                  } ${key}
-                '';
+              description = "The user to log in as.";
             };
-        };
-      default = null;
-      description = "SSH client settings for this node.";
-    };
-  };
+
+            options.Port = mkOption {
+              type = nullOr port;
+              default = null;
+              description = "The port number to connect on the remote host.";
+            };
+
+            options.UserKnownHostsFile =
+              mkOption {
+                type = nullOr str;
+                default = null;
+                description = "The host public key in OpenSSH format.";
+              }
+              |> unionOfDisjoint {
+                _apply =
+                  { FQDN, SSH, ... }:
+                  key:
+                  throwIfNot (match "[^\n]+" key != null)
+                    "SSH.UserKnownHostsFile for `${name.render FQDN}` must be a public key without a trailing newline."
+                  <| toFile "known_hosts" ''
+                    ${
+                      # OpenSSH does not check [example.com.]:22 even if it's explicitly configured to use port 22.
+                      # Terrific, really. So we have to hard code this for port 22 too.
+                      if SSH.Port == null || SSH.Port == 22 then
+                        name.render FQDN
+                      else
+                        "[${name.render FQDN}]:${toString SSH.Port}"
+                    } ${key}
+                  '';
+              };
+          };
+        default = null;
+        description = "SSH client settings for this node.";
+      };
+
+      config.SSHFP = mkIf (config.SSH != null && config.SSH.UserKnownHostsFile != null) (
+        { pkgs, ... }:
+        importJSON
+        <| pkgs.stdenvNoCC.mkDerivation {
+          name = "sshfp.json";
+
+          publicKey = config.SSH.UserKnownHostsFile;
+          passAsFile = singleton "publicKey";
+
+          args = [ ];
+          realBuilder = pkgs.writers.writeNu "sshfp.nu" /* nu */ ''
+            ^${getExe' pkgs.openssh "ssh-keygen"} -r host -f $env.publicKeyPath
+            | lines
+            | parse "{owner} {class} SSHFP {algorithm} {fingerprintType} {fingerprint}"
+            | into int algorithm fingerprintType
+            | where fingerprintType == 2
+            | select algorithm fingerprintType fingerprint
+            | to json
+            | save $env.out
+          '';
+        }
+      );
+    }
+  );
 
   config.flake.homeModules.default = self.homeModules.ssh-client;
   config.flake.homeModules.ssh-client =
