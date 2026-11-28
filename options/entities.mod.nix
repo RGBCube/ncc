@@ -1,21 +1,10 @@
-{
-  config,
-  inputs,
-  lib,
-  options,
-  ...
-}:
+{ lib, ... }:
 let
-  inherit (lib.attrsets) unionOfDisjoint removeAttrs mapAttrs;
-  inherit (lib.lists) singleton;
-  inherit (lib.modules) mkMerge;
-  inherit (lib.options) mkEnableOption mkOption;
-  inherit (lib.trivial) flip;
+  inherit (lib.options) mkOption;
   inherit (lib.types)
     lazyAttrsOf
     bool
     listOf
-    port
     str
     submodule
     ;
@@ -61,64 +50,4 @@ in
     default = { };
     description = "People?";
   };
-
-  options.flake.machines = mkOption {
-    type =
-      lazyAttrsOf
-      <| submodule (
-        { name, ... }:
-        {
-          options = {
-            ip.addresses4 = mkOption {
-              type = listOf str;
-              default = [ ];
-              description = "IPv4 addresses.";
-            };
-
-            ip.addresses6 = mkOption {
-              type = listOf str;
-              default = [ ];
-              description = "IPv6 addresses.";
-            };
-
-            builder = mkOption {
-              type = submodule {
-                options =
-                  (import "${inputs.nixpkgs}/nixos/modules/config/nix-remote-build.nix" {
-                    config.nix.enable = false;
-                    inherit lib;
-                  }).options.nix.buildMachines.type.nestedTypes.elemType.getSubOptions
-                    [ ]
-                  |> flip removeAttrs (singleton "_module")
-                  |> unionOfDisjoint {
-                    enable = mkEnableOption "this machine as a remote Nix builder";
-                  };
-              };
-              default = { };
-              description = "Configuration for this machine as a remote Nix builder.";
-            };
-
-          };
-        }
-      );
-    default = { };
-    description = "Machines?";
-  };
-
-  config.commonModules.default = config.commonModules.entities;
-  config.commonModules.entities = {
-    options.machine = mkOption {
-      type = (options.flake.type.getSubOptions <| singleton "flake").machines.type.nestedTypes.elemType;
-      default = { };
-      description = "Metadata for this machine.";
-    };
-  };
-
-  config.flake.machines =
-    [
-      config.flake.darwinConfigurations
-      config.flake.nixosConfigurations
-    ]
-    |> map (mapAttrs (_: system: system.config.machine))
-    |> mkMerge;
 }

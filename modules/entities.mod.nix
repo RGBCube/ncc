@@ -1,7 +1,8 @@
 { self, lib, ... }:
 let
   inherit (lib.attrsets) attrValues getAttr;
-  inherit (lib.lists) singleton filter uniqueStrings;
+  inherit (lib.dns) concatMapTree;
+  inherit (lib.lists) filter optional uniqueStrings;
 in
 {
   # TODO: This entire file shouldn't exist, it's like the old packages.mod.nix.
@@ -24,58 +25,14 @@ in
     };
   };
 
-  flake.machines = {
-    # OLD INFRASTRUCTURE
-    best.ssh = {
-      enable = true;
-      hostName = "rgbcu.be";
-      key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBUsMV591/9VqzjBiMqdxJId0C7PlZTIXQByHEILWMwc the@best";
-    };
-    best.builder = {
-      enable = true;
-      protocol = "ssh-ng";
-      hostName = "rgbcu.be:2222";
-      sshUser = "root";
-      publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUJVc01WNTkxLzlWcXpqQmlNcWR4SklkMEM3UGxaVElYUUJ5SEVJTFdNd2M=";
-      systems = singleton "x86_64-linux";
-      supportedFeatures = [
-        "big-parallel"
-        "kvm"
-      ];
-      maxJobs = 20;
-    };
-
-    disk.ssh = {
-      enable = true;
-      hostName = "mail1.rgbcu.be";
-      key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIItpYQ3Pz6zFifKXvFX7xAC8aby9RW/m5PkW8T9SOee4 floppy@disk";
-    };
-
-    # TYLER
-    lyrae.ssh = {
-      enable = true;
-      user = "nix-ssh";
-      hostName = "typing.ink";
-      key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBgIcUZYHyzcg4YSL6DWsqhRDnjri35KPOpF6V42wlvq lyrae";
-    };
-    lyrae.builder = {
-      enable = true;
-      protocol = "ssh-ng";
-      hostName = "typing.ink:2222";
-      sshUser = "nix-ssh";
-      publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUJnSWNVWllIeXpjZzRZU0w2RFdzcWhSRG5qcmkzNUtQT3BGNlY0MndsdnEgbHlyYWUK";
-      systems = singleton "aarch64-linux";
-      supportedFeatures = [
-        "big-parallel"
-        "kvm"
-      ];
-      maxJobs = 20;
-    };
-  };
-
   flake.ssh-keys =
-    (self.people |> attrValues) ++ (self.machines |> attrValues)
-    |> map ({ ssh, ... }: ssh.key)
+    (self.people |> attrValues |> map ({ ssh, ... }: ssh.key))
+    ++ (
+      self.dns
+      |> concatMapTree (
+        { SSH, ... }: optional (SSH != null && SSH.UserKnownHostsFile != null) SSH.UserKnownHostsFile
+      )
+    )
     |> uniqueStrings;
 
   flake.ssh-keys-admin =

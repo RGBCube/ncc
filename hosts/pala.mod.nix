@@ -1,25 +1,14 @@
+{ self, ... }:
 {
-  self,
-  lib,
-  ...
-}:
-let
-  inherit (lib.lists) singleton;
-in
-{
-  imports =
-    singleton
-    <| lib.systems.darwinSystem [ "software" "hate" "host" "pala" ] {
+  flake.dns.software.hate.host.pala = {
+    SYSTEM.type = "darwin";
+    SYSTEM.module = {
       imports = [
         self.darwinModules.ai
         self.darwinModules.communication
         self.darwinModules.media
         self.darwinModules.version-control
       ];
-
-      machine.ssh = {
-        key = self.people.self.ssh.key;
-      };
 
       networking.knownNetworkServices = [
         "Wi-Fi"
@@ -36,4 +25,5 @@ in
       nixpkgs.hostPlatform = "aarch64-darwin";
       system.stateVersion = 5;
     };
+  };
 }
