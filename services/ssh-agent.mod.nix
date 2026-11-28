@@ -61,7 +61,7 @@
         };
 
         uutils-coreutils-noprefix = mkOption {
-          type = raw;
+          type = package;
           description = "Coreutils required for the Nushell script";
         };
 
