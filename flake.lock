@@ -47,11 +47,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795362399,
-        "narHash": "sha256-iUbJYrSBeS4yJOFvPTsl/f7c2jke6mvrALNKP+klDKU=",
+        "lastModified": 1795880469,
+        "narHash": "sha256-EgJ5/cl/ZUrWgGG6twDtZP1tUIYYRfSGPLDmjXMa8qY=",
         "owner": "lambda-symbolics",
         "repo": "autolith",
-        "rev": "66738e1aab03f3cd41a57e5083932609572c8e66",
+        "rev": "bfe8c877fcce729247dd4f29a274596caf858aa9",
         "type": "github"
       },
       "original": {
@@ -232,11 +232,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795294473,
-        "narHash": "sha256-R/nreI9LwJkrzGMn1Ty5o+OUKFdONAFuF0rUq9kv4v4=",
+        "lastModified": 1795732087,
+        "narHash": "sha256-Qwy97hBOaFd1Om3X3vEJ73rYO1vb9hJk6Zbt4GJqH5o=",
         "owner": "amaanq",
         "repo": "helium-flake",
-        "rev": "a3f2a905050e19c50d367260d4f732a142e1b369",
+        "rev": "8f978b543fe1863c84c543d379c543b21eacbb0e",
         "type": "github"
       },
       "original": {
