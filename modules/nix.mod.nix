@@ -6,11 +6,18 @@
 }:
 let
   inherit (lib.dns) concatMapTree;
-  inherit (lib.lists) singleton;
-  inherit (lib.modules) mkDefault;
+  inherit (lib.modules) evalModules mkDefault;
   inherit (lib.options) mkOption mkSubmoduleOption;
   inherit (lib.types) nullOr submodule;
   inherit (lib.types.dns) name;
+
+  buildMachineOptions =
+    (evalModules {
+      modules = [
+        "${inputs.nixpkgs}/nixos/modules/config/nix-remote-build.nix"
+        { _module.check = false; }
+      ];
+    }).options.nix.buildMachines.type.nestedTypes.elemType.getSubModules;
 in
 {
   options.flake.dns = mkSubmoduleOption { } (
@@ -20,10 +27,7 @@ in
         type =
           nullOr
           <| submodule {
-            imports =
-              (lib.nixosSystem {
-                modules = singleton { _module.check = false; };
-              }).options.nix.buildMachines.type.nestedTypes.elemType.getSubModules;
+            imports = buildMachineOptions;
 
             hostName = mkDefault (config.FQDN |> name.render);
           };
