@@ -136,7 +136,7 @@ let
         "find /nix/store/"
         "find /nix/store/ *"
       ];
-      justification = "Do `find` over the entire `/nix/store`. Search specific store paths obtained from the flake instead.";
+      justification = "Do not `find` over the entire `/nix/store`. Search specific store paths obtained from the flake instead.";
     }
   ];
 
@@ -157,9 +157,95 @@ let
 in
 {
   flake.homeModules.ai.imports = [
+    self.homeModules.antigravity
     self.homeModules.autolith
     self.homeModules.claude-code
   ];
+
+  flake.homeModules.antigravity =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      inherit (lib.generators) toJSON;
+      inherit (lib.lists) unique;
+      inherit (lib.meta) getExe';
+      inherit (lib.strings) escapeShellArg removeSuffix;
+
+    in
+    {
+      nixpkgs.allowedUnfreePackages = singleton "antigravity-cli";
+
+      environment.sessionVariables.AGY_CLI_DISABLE_AUTO_UPDATE = "true";
+
+      packages =
+        singleton
+        <| pkgs.runCommand "agy" { nativeBuildInputs = singleton pkgs.makeWrapper; } /* bash */ ''
+          makeWrapper ${getExe' (mkExtraPath pkgs pkgs.antigravity-cli) "agy"} "$out/bin/agy" \
+            --set ANTIGRAVITY_GEMINI_DIR ${escapeShellArg "${config.xdg.config.directory}/antigravity"} \
+            --set ANTIGRAVITY_APP_DATA_DIR ${escapeShellArg "${config.xdg.config.directory}/antigravity/antigravity-cli"} \
+            --run ${
+              escapeShellArg /* bash */ ''
+                case "''${1-}" in
+                  agentapi|multicall|plugin-cli)                                                                                         ;;
+                                              *) set -- ${escapeShellArg "--gemini_dir=${config.xdg.config.directory}/antigravity"} "$@" ;;
+                esac
+              ''
+            }
+        '';
+
+      xdg.config.files."antigravity/antigravity-cli/settings.json" = {
+        type = "copy"; # The CLI rewrites settings.json when preferences change.
+        generator = toJSON { };
+        value = {
+          "$schema" = "https://antigravity.google/schemas/v1/settings.json";
+
+          altScreenMode = "always";
+          pickerGrouping = "grouped";
+
+          agentMode = "auto";
+
+          permissions.allow =
+            [ ]
+            ++ (
+              allowed.commands
+              |> map (command: "command(${command |> removeSuffix "*" |> removeSuffix " "})")
+              |> unique
+            )
+            ++ (allowed.paths |> map (path: "read_file(${path})"));
+
+          permissions.deny =
+            forbidden.rules
+            |> concatMap (
+              { commands, ... }:
+              map (command: "command(${command |> removeSuffix "*" |> removeSuffix " "})") commands
+            )
+            |> unique;
+
+          verbosity = "high";
+          useTerminalCursor = true;
+
+          historySize = -1; # Keep it all.
+
+          # XXX: Telemetry consent is stored in the Google account and there is no way to
+          # auto-disable it. The goy has to run /config and disable from there. Hell.
+          showFeedbackSurvey = false;
+          showTips = false;
+          useG1Credits = false;
+        };
+      };
+
+      xdg.config.files."antigravity/config/rules/ncc.md".text = /* markdown */ ''
+        ---
+        trigger: always_on
+        ---
+        ${instructions}
+      '';
+    };
+
   flake.homeModules.autolith =
     {
       pkgs,
