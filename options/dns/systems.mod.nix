@@ -76,7 +76,7 @@ let
       }
 
       export def dix-against [toplevel: string] {
-        run-target --interactive [$"($toplevel)/sw/bin/dix" /run/current-system $toplevel]
+        run-target --interactive [$"($toplevel)/sw/bin/dix" diff /run/current-system $toplevel]
       }
 
       export def activate [toplevel: string, action: string] {
