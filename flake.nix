@@ -96,11 +96,6 @@
     flake = false;
   };
 
-  inputs.helix = {
-    url = "github:helix-editor/helix/master";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-
   inputs.autolith = {
     url = "github:lambda-symbolics/autolith";
     inputs.nixpkgs.follows = "nixpkgs";

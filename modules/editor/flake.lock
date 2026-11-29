@@ -1,6 +1,27 @@
 {
   "nodes": {
-    "root": {}
+    "helix": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795173314,
+        "narHash": "sha256-tiNf7Wy1KbrIUSDaXjOcxnpIN4zg9eQyXMC6gIEV0n4=",
+        "owner": "helix-editor",
+        "repo": "helix",
+        "rev": "1a3fdfda6dfdda4567af6093a6249bb2bb422fc6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "helix-editor",
+        "ref": "master",
+        "repo": "helix",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "helix": "helix"
+      }
+    }
   },
   "root": "root",
   "version": 7

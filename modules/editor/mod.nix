@@ -10,17 +10,69 @@
     }:
     let
       inherit (lib.attrsets)
-        mapAttrsToList
+        filterAttrs
         genAttrs
+        mapAttrsToList
         optionalAttrs
+        unionOfDisjoint
         ;
       inherit (lib.lists) singleton;
+      inherit (lib.meta) availableOn getExe;
       inherit (lib.modules) mkIf;
-      inherit (lib.meta) getExe;
-      inherit (lib.attrsets) unionOfDisjoint;
-      inherit (lib.trivial) const flip;
+      inherit (lib.sources) shortRev;
+      inherit (lib.trivial) const flip importTOML;
 
-      package = inputs.helix.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      helix-unwrapped = pkgs.helix-unwrapped.overrideAttrs (prev: {
+        version = "${(importTOML "${inputs.helix}/Cargo.toml").workspace.package.version}-${shortRev inputs.helix.rev}";
+
+        src = inputs.helix;
+
+        cargoDeps = pkgs.rustPlatform.importCargoLock {
+          lockFile = "${inputs.helix}/Cargo.lock";
+        };
+
+        patches = [ ];
+        doInstallCheck = false;
+
+        env = (prev.env or { }) // {
+          HELIX_NIX_BUILD_REV = inputs.helix.rev;
+        };
+      });
+
+      grammars = pkgs.linkFarm "helix-grammars" (
+        pkgs.tree-sitter.builtGrammars
+        |> filterAttrs (
+          _: grammar: !(grammar.meta.broken or false) && availableOn pkgs.stdenv.hostPlatform grammar
+        )
+        |> mapAttrsToList (
+          _: grammar: {
+            name = "${grammar.language}${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}";
+            path = "${grammar}/parser";
+          }
+        )
+      );
+
+      runtime = pkgs.runCommand "helix-runtime" { } /* bash */ ''
+        mkdir --parents "$out"
+        ln --symbolic ${grammars} "$out/grammars"
+        cp --recursive --no-preserve=mode ${helix-unwrapped.src}/runtime/queries "$out"
+        ln --symbolic ${helix-unwrapped.src}/runtime/themes "$out/themes"
+        ln --symbolic ${helix-unwrapped.src}/runtime/tutor "$out/tutor"
+      '';
+
+      package = pkgs.symlinkJoin {
+        pname = "helix";
+        inherit (helix-unwrapped) version;
+
+        paths = singleton helix-unwrapped;
+        nativeBuildInputs = singleton pkgs.makeBinaryWrapper;
+
+        postBuild = /* bash */ ''
+          wrapProgram "$out/bin/hx" --set HELIX_RUNTIME ${runtime}
+        '';
+
+        meta.mainProgram = "hx";
+      };
     in
     {
       environment.sessionVariables.EDITOR = getExe package;
