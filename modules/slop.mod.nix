@@ -5,6 +5,7 @@
   ...
 }:
 let
+  inherit (lib) isAttrs;
   inherit (lib.lists) concatMap singleton;
   inherit (lib.strings) concatLines makeBinPath optionalString;
 
@@ -251,9 +252,32 @@ in
       pkgs,
       ...
     }:
+    let
+      # WORKAROUND: Upstream autolith's fff-c build does not include libgit2 in
+      # buildInputs, which fails under nixpkgs' cargoUseSystemLibs (LIBGIT2_NO_VENDOR=1).
+      autolith = import "${inputs.autolith}/nix/package.nix" {
+        inherit (inputs.autolith.inputs) crane;
+        src = inputs.autolith;
+
+        pkgs = pkgs // {
+          rustPlatform = pkgs.rustPlatform // {
+            buildRustPackage =
+              args:
+              pkgs.rustPlatform.buildRustPackage (
+                if isAttrs args && args.pname or null == "fff-c" then
+                  args
+                  // {
+                    buildInputs = (args.buildInputs or [ ]) ++ singleton pkgs.libgit2;
+                  }
+                else
+                  args
+              );
+          };
+        };
+      };
+    in
     {
-      packages =
-        singleton <| mkExtraPath pkgs inputs.autolith.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      packages = singleton <| mkExtraPath pkgs autolith;
     };
 
   flake.homeModules.claude-code =
