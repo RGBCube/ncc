@@ -382,7 +382,7 @@
         # Drop signatures while editing, and sign on push.
         # This is nicer as I don't have to connect a hardware key to author a commit.
         signing.behavior = "drop";
-        git.sign-on-push = true;
+        revsets.git-sign-on-push = "~signed() & mine()";
 
         signing.backend = "ssh";
         signing.key = self.people.self.ssh.key;
