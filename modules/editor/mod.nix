@@ -59,6 +59,9 @@
         # HTML
         pkgs.vscode-langservers-extracted
 
+        # KOTLIN
+        self.packages.${pkgs.stdenv.hostPlatform.system}.kotlin-lsp
+
         # LATEX
         pkgs.texlab
 
@@ -216,6 +219,17 @@
                 "unlinked-file"
               ];
             };
+          };
+
+          language.kotlin = {
+            language-servers = singleton "kotlin-lsp";
+            roots = [
+              "MODULE.bazel"
+              "WORKSPACE.bazel"
+              "WORKSPACE"
+              "settings.gradle"
+              "settings.gradle.kts"
+            ];
           };
 
           language.nix = {
