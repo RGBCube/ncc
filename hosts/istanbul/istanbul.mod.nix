@@ -47,7 +47,7 @@ in
 
             system.services.authoritative.hickory-dns.zones =
               singleton
-                self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.dns.software.hate;
+                self.packages.${pkgs.stdenv.hostPlatform.system}.dns.software.hate;
 
             networking = {
               macPolicy = "hostname";

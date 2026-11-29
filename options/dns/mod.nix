@@ -65,16 +65,19 @@ in
       );
 
   config.perSystem =
-    { config, ... }:
+    { config, pkgs, ... }:
     {
-      legacyPackages.dns =
-        self.dns
-        |> foldTree (
-          node: children:
-          (node |> mapAttrs (_: value: if isFunction value then value config.allModuleArgs else value))
-          // unionOfDisjoint children {
-            _CHILDREN = children;
-          }
-        );
+      packages.dns = pkgs.emptyDirectory.overrideAttrs {
+        name = "dns";
+        passthru =
+          self.dns
+          |> foldTree (
+            node: children:
+            (node |> mapAttrs (_: value: if isFunction value then value config.allModuleArgs else value))
+            // unionOfDisjoint children {
+              _CHILDREN = children;
+            }
+          );
+      };
     };
 }
