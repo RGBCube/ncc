@@ -420,12 +420,15 @@ in
           |> filterAttrs (optionName: _: options ? ${optionName}._rdata)
           |> mapAttrsToList (
             type: value:
-            (s value).rdata
+            let
+              rrset = s value;
+            in
+            rrset.rdata
             |> map (rdata: {
               owner = config.FQDN;
               inherit type;
 
-              inherit (s value) class ttl;
+              inherit (rrset) class ttl;
               rdata = options.${type}._rdata rdata;
             })
           )
