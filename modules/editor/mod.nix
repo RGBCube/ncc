@@ -60,7 +60,7 @@
         pkgs.vscode-langservers-extracted
 
         # KOTLIN
-        self.packages.${pkgs.stdenv.hostPlatform.system}.kotlin-lsp
+        self.dnsFor.${pkgs.stdenv.hostPlatform.system}.com.jetbrains.kotlin-lsp.PACKAGE
 
         # LATEX
         pkgs.texlab
