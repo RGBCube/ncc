@@ -1,20 +1,15 @@
-{ self, lib, ... }:
-let
-  inherit (lib.lists) singleton;
-in
+{ self, ... }:
 {
-  imports =
-    singleton
-    <| lib.rust.package {
-      source = ./.;
+  flake.dns.software.hate.sessiond.RUST = {
+    source = ./.;
 
-      overrideAttrs = _: {
-        postInstall = ''
-          ln --symbolic sessiond "$out/bin/session-singleton"
-          ln --symbolic sessiond "$out/bin/session-instanced"
-        '';
-      };
+    overrideAttrs = _: {
+      postInstall = /* bash */ ''
+        ln --symbolic sessiond "$out/bin/session-singleton"
+        ln --symbolic sessiond "$out/bin/session-instanced"
+      '';
     };
+  };
 
   flake.nixosModules.sessiond =
     {
@@ -50,7 +45,7 @@ in
 
         package = mkOption {
           type = package;
-          default = self.packages.${pkgs.stdenv.hostPlatform.system}.sessiond;
+          default = self.dnsFor.${pkgs.stdenv.hostPlatform.system}.software.hate.sessiond.PACKAGE;
           description = "Package providing `sessiond`.";
         };
 

@@ -1,7 +1,5 @@
-{ lib, ... }:
-let
-  inherit (lib.lists) singleton;
-in
 {
-  imports = singleton <| lib.rust.package { source = ./.; };
+  flake.dns.software.hate.matrix-imagepack-sync.RUST = {
+    source = ./.;
+  };
 }
