@@ -240,67 +240,64 @@ in
       inherit (lib.meta) getExe;
       inherit (lib.modules) mkBefore;
 
-      bind = pkgs.callPackage (
-        { stdenv, writeText }:
-        stdenv.mkDerivation {
-          pname = "resolver-bind-interpose";
-          version = "1.0.0";
+      bind = pkgs.stdenv.mkDerivation {
+        pname = "resolver-bind-interpose";
+        version = "1.0.0";
 
-          src = writeText "bind.c" /* c */ ''
-            #include <arpa/inet.h>
-            #include <net/if.h>
-            #include <netinet/in.h>
-            #include <string.h>
-            #include <sys/socket.h>
+        src = pkgs.writeText "bind.c" /* c */ ''
+          #include <arpa/inet.h>
+          #include <net/if.h>
+          #include <netinet/in.h>
+          #include <string.h>
+          #include <sys/socket.h>
 
-            static struct in6_addr __resolver_addr(void) {
-              struct in6_addr addr;
-              inet_pton(AF_INET6, "${address}", &addr);
-              return addr;
-            }
+          static struct in6_addr __resolver_addr(void) {
+            struct in6_addr addr;
+            inet_pton(AF_INET6, "${address}", &addr);
+            return addr;
+          }
 
-            static void __pin_to_loopback(int fd, const struct sockaddr *addr, socklen_t len) {
-              if (addr == NULL || addr->sa_family != AF_INET6 || len != sizeof(struct sockaddr_in6))
-                return;
+          static void __pin_to_loopback(int fd, const struct sockaddr *addr, socklen_t len) {
+            if (addr == NULL || addr->sa_family != AF_INET6 || len != sizeof(struct sockaddr_in6))
+              return;
 
-              struct in6_addr resolver_addr = __resolver_addr();
-              if (memcmp(&((const struct sockaddr_in6 *)addr)->sin6_addr, &resolver_addr, sizeof(resolver_addr)) != 0)
-                return;
+            struct in6_addr resolver_addr = __resolver_addr();
+            if (memcmp(&((const struct sockaddr_in6 *)addr)->sin6_addr, &resolver_addr, sizeof(resolver_addr)) != 0)
+              return;
 
-              unsigned int index = if_nametoindex("lo0");
-              if (index == 0)
-                return;
+            unsigned int index = if_nametoindex("lo0");
+            if (index == 0)
+              return;
 
-              setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF, &index, sizeof(index));
-            }
+            setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF, &index, sizeof(index));
+          }
 
-            static int __bind_replacement(int fd, const struct sockaddr *addr, socklen_t len) {
-              __pin_to_loopback(fd, addr, len);
-              return bind(fd, addr, len);
-            }
+          static int __bind_replacement(int fd, const struct sockaddr *addr, socklen_t len) {
+            __pin_to_loopback(fd, addr, len);
+            return bind(fd, addr, len);
+          }
 
-            __attribute__((used)) static struct {
-              const void *replacement;
-              const void *replacee;
-            } _bind_replacement __attribute__((section("__DATA,__interpose"))) = {
-              .replacement = (const void *)&__bind_replacement,
-              .replacee = (const void *)&bind,
-            };
-          '';
+          __attribute__((used)) static struct {
+            const void *replacement;
+            const void *replacee;
+          } _bind_replacement __attribute__((section("__DATA,__interpose"))) = {
+            .replacement = (const void *)&__bind_replacement,
+            .replacee = (const void *)&bind,
+          };
+        '';
 
-          dontUnpack = true;
-          dontConfigure = true;
+        dontUnpack = true;
+        dontConfigure = true;
 
-          buildPhase = /* bash */ ''
-            $CC -dynamiclib -Wall -o libbind.dylib $src
-          '';
+        buildPhase = /* bash */ ''
+          $CC -dynamiclib -Wall -o libbind.dylib $src
+        '';
 
-          installPhase = /* bash */ ''
-            mkdir -p $out/lib
-            install -m755 libbind.dylib $out/lib/
-          '';
-        }
-      ) { };
+        installPhase = /* bash */ ''
+          mkdir -p $out/lib
+          install -m755 libbind.dylib $out/lib/
+        '';
+      };
     in
     {
       # When the DNS server is at a v6 address and NOT "::1", MacOS will ignore

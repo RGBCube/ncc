@@ -294,83 +294,80 @@
           inherit (lib.meta) getExe;
           inherit (lib.strings) toJSON;
 
-          reload-symbolic-hotkey = pkgs.callPackage (
-            { stdenv, writeText }:
-            stdenv.mkDerivation {
-              pname = "reload-symbolic-hotkey";
-              version = "1.0.0";
+          reload-symbolic-hotkey = pkgs.stdenv.mkDerivation {
+            pname = "reload-symbolic-hotkey";
+            version = "1.0.0";
 
-              src = writeText "reload-symbolic-hotkey.c" /* c */ ''
-                #include <stdbool.h>
-                #include <stdint.h>
-                #include <stdio.h>
-                #include <stdlib.h>
+            src = pkgs.writeText "reload-symbolic-hotkey.c" /* c */ ''
+              #include <stdbool.h>
+              #include <stdint.h>
+              #include <stdio.h>
+              #include <stdlib.h>
 
-                typedef int32_t CGError;
-                typedef int32_t CGSSymbolicHotKey;
-                typedef uint16_t CGKeyCode;
-                typedef uint32_t CGSModifierFlags;
-                typedef uint16_t unichar;
+              typedef int32_t CGError;
+              typedef int32_t CGSSymbolicHotKey;
+              typedef uint16_t CGKeyCode;
+              typedef uint32_t CGSModifierFlags;
+              typedef uint16_t unichar;
 
-                extern CGError CGSSetSymbolicHotKeyEnabled(CGSSymbolicHotKey hotKey, bool enabled);
-                extern CGError CGSSetSymbolicHotKeyValue(
-                    CGSSymbolicHotKey hotKey,
-                    unichar keyEquivalent,
-                    CGKeyCode virtualKeyCode,
-                    CGSModifierFlags modifiers);
+              extern CGError CGSSetSymbolicHotKeyEnabled(CGSSymbolicHotKey hotKey, bool enabled);
+              extern CGError CGSSetSymbolicHotKeyValue(
+                  CGSSymbolicHotKey hotKey,
+                  unichar keyEquivalent,
+                  CGKeyCode virtualKeyCode,
+                  CGSModifierFlags modifiers);
 
-                static uint32_t parseUint32(const char *value) {
-                  char *end = NULL;
-                  unsigned long parsed = strtoul(value, &end, 10);
+              static uint32_t parseUint32(const char *value) {
+                char *end = NULL;
+                unsigned long parsed = strtoul(value, &end, 10);
 
-                  if (end == value || *end != '\0' || parsed > UINT32_MAX) {
-                    fprintf(stderr, "invalid integer: %s\n", value);
-                    exit(2);
-                  }
-
-                  return (uint32_t)parsed;
+                if (end == value || *end != '\0' || parsed > UINT32_MAX) {
+                  fprintf(stderr, "invalid integer: %s\n", value);
+                  exit(2);
                 }
 
-                int main(int argc, char **argv) {
-                  if (argc != 3 && argc != 6) {
-                    fprintf(stderr, "usage: %s <id> <enabled> [char keycode modifiers]\n", argv[0]);
-                    return 2;
-                  }
+                return (uint32_t)parsed;
+              }
 
-                  CGSSymbolicHotKey id = (CGSSymbolicHotKey)parseUint32(argv[1]);
-                  bool enabled = parseUint32(argv[2]) != 0;
-
-                  CGError value_error = 0;
-                  if (argc == 6) {
-                    unichar key_equivalent = (unichar)parseUint32(argv[3]);
-                    CGKeyCode virtual_key_code = (CGKeyCode)parseUint32(argv[4]);
-                    CGSModifierFlags modifiers = (CGSModifierFlags)parseUint32(argv[5]);
-                    value_error = CGSSetSymbolicHotKeyValue(id, key_equivalent, virtual_key_code, modifiers);
-                  }
-
-                  CGError enabled_error = CGSSetSymbolicHotKeyEnabled(id, enabled);
-
-                  return value_error == 0 && enabled_error == 0 ? 0 : 1;
+              int main(int argc, char **argv) {
+                if (argc != 3 && argc != 6) {
+                  fprintf(stderr, "usage: %s <id> <enabled> [char keycode modifiers]\n", argv[0]);
+                  return 2;
                 }
-              '';
 
-              dontUnpack = true;
-              dontConfigure = true;
+                CGSSymbolicHotKey id = (CGSSymbolicHotKey)parseUint32(argv[1]);
+                bool enabled = parseUint32(argv[2]) != 0;
 
-              buildPhase = /* bash */ ''
-                $CC -O2 -Wall -Wextra \
-                  -framework CoreGraphics \
-                  -o reload-symbolic-hotkey $src
-              '';
+                CGError value_error = 0;
+                if (argc == 6) {
+                  unichar key_equivalent = (unichar)parseUint32(argv[3]);
+                  CGKeyCode virtual_key_code = (CGKeyCode)parseUint32(argv[4]);
+                  CGSModifierFlags modifiers = (CGSModifierFlags)parseUint32(argv[5]);
+                  value_error = CGSSetSymbolicHotKeyValue(id, key_equivalent, virtual_key_code, modifiers);
+                }
 
-              installPhase = /* bash */ ''
-                mkdir -p $out/bin
-                install -m755 reload-symbolic-hotkey $out/bin/
-              '';
+                CGError enabled_error = CGSSetSymbolicHotKeyEnabled(id, enabled);
 
-              meta.mainProgram = "reload-symbolic-hotkey";
-            }
-          ) { };
+                return value_error == 0 && enabled_error == 0 ? 0 : 1;
+              }
+            '';
+
+            dontUnpack = true;
+            dontConfigure = true;
+
+            buildPhase = /* bash */ ''
+              $CC -O2 -Wall -Wextra \
+                -framework CoreGraphics \
+                -o reload-symbolic-hotkey $src
+            '';
+
+            installPhase = /* bash */ ''
+              mkdir -p $out/bin
+              install -m755 reload-symbolic-hotkey $out/bin/
+            '';
+
+            meta.mainProgram = "reload-symbolic-hotkey";
+          };
         in
         "${pkgs.writers.writeNu "reload-symbolic-hotkeys.nu" /* nu */ ''
           print "reloading symbolic hotkeys..."

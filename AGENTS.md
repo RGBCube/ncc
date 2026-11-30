@@ -48,8 +48,6 @@ Never use `git`. Instead of `git add`, use `jj file track`.
   `foo = mkIf condition { bar = value; };` when possible.
 - Never refer to the OS as "macOS" in file names or module names. Always use
   "darwin". E.g. `darwin-wm.mod.nix`, not `macos-wm.mod.nix`.
-- Inline package definitions should use `pkgs.callPackage` with destructured
-  args, e.g. `pkgs.callPackage ({ stdenv, writeText }: ...) { }`.
 - For inline source code in packages, use `writeText` directly in the `src`
   attribute rather than a separate `let` binding.
 - If a package is its own concern (e.g. a custom C tool), put the `perSystem`
