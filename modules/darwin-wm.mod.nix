@@ -476,7 +476,8 @@
             end
 
             space_task = hs.task.new("${
-              getExe self.packages.${osConfig.nixpkgs.hostPlatform.system}.fast-workspace-switch
+              getExe
+                self.dnsFor.${osConfig.nixpkgs.hostPlatform.system}.software.hate.fast-workspace-switch.PACKAGE
             }", nil, {
               offset > 0 and "right" or "left",
               tostring(math.abs(offset)),

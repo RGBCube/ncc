@@ -1,62 +1,74 @@
 { inputs, lib, ... }:
 let
-  inherit (lib.attrsets) hasAttr optionalAttrs;
+  inherit (lib.attrsets) hasAttr;
+  inherit (lib.types.dns) name;
 in
 {
-  perSystem =
+  flake.dns.software.hate.corne =
+    { config, ... }:
+    let
+      ifSupported =
+        fn:
+        { pkgs, system, ... }@args:
+        if hasAttr system inputs.zmk-nix.packages then fn args else pkgs.emptyDirectory;
+    in
     {
-      self',
-      system,
-      ...
-    }:
-    optionalAttrs (hasAttr system inputs.zmk-nix.packages) {
-      packages.corne-firmware = inputs.zmk-nix.legacyPackages.${system}.buildSplitKeyboard {
-        name = "corne-firmware";
+      PACKAGE = ifSupported (
+        { system, ... }:
+        inputs.zmk-nix.legacyPackages.${system}.buildSplitKeyboard {
+          name = name.render config.FQDN;
 
-        src = ./.;
+          src = ./.;
 
-        board = "nice_nano@2.0.0//zmk";
-        shield = "corne_%PART% nice_view_adapter nice_view";
+          board = "nice_nano@2.0.0//zmk";
+          shield = "corne_%PART% nice_view_adapter nice_view";
 
-        enableZmkStudio = true;
-        extraCmakeFlags = [
-          "-DCONFIG_ZMK_MOUSE=y"
-          "-DCONFIG_ZMK_STUDIO_TRANSPORT_UART=y"
-          "-DCONFIG_ZMK_STUDIO_TRANSPORT_BLE=y"
-        ];
+          enableZmkStudio = true;
+          extraCmakeFlags = [
+            "-DCONFIG_ZMK_MOUSE=y"
+            "-DCONFIG_ZMK_STUDIO_TRANSPORT_UART=y"
+            "-DCONFIG_ZMK_STUDIO_TRANSPORT_BLE=y"
+          ];
 
-        zephyrDepsHash = "sha256-7IDDbW+FtQPDJdkpy3ty5GtK+9dcAuYO8WJ5SSd4sIc=";
+          zephyrDepsHash = "sha256-7IDDbW+FtQPDJdkpy3ty5GtK+9dcAuYO8WJ5SSd4sIc=";
 
-        meta = {
-          description = "ZMK firmware";
-          license = lib.licenses.mit;
-          platforms = lib.platforms.all;
-        };
-      };
+          meta = {
+            description = "ZMK firmware";
+            license = lib.licenses.mit;
+            platforms = lib.platforms.all;
+          };
+        }
+      );
 
-      packages.corne-settings-reset-firmware = inputs.zmk-nix.legacyPackages.${system}.buildKeyboard {
-        name = "corne-settings-reset-firmware";
+      settings-reset.PACKAGE = ifSupported (
+        { system, ... }:
+        inputs.zmk-nix.legacyPackages.${system}.buildKeyboard {
+          name = name.render config.settings-reset.FQDN;
 
-        src = ./.;
+          src = ./.;
 
-        board = "nice_nano@2.0.0//zmk";
-        shield = "settings_reset";
+          board = "nice_nano@2.0.0//zmk";
+          shield = "settings_reset";
 
-        zephyrDepsHash = "sha256-7IDDbW+FtQPDJdkpy3ty5GtK+9dcAuYO8WJ5SSd4sIc=";
+          zephyrDepsHash = "sha256-7IDDbW+FtQPDJdkpy3ty5GtK+9dcAuYO8WJ5SSd4sIc=";
 
-        meta = {
-          description = "ZMK settings-reset firmware";
-          license = lib.licenses.mit;
-          platforms = lib.platforms.all;
-        };
-      };
+          meta = {
+            description = "ZMK settings-reset firmware";
+            license = lib.licenses.mit;
+            platforms = lib.platforms.all;
+          };
+        }
+      );
 
-      packages.corne-flash = inputs.zmk-nix.packages.${system}.flash.override {
-        firmware = self'.packages.corne-firmware;
-      };
+      flash.PACKAGE = ifSupported (
+        { system, ... }@args:
+        inputs.zmk-nix.packages.${system}.flash.override {
+          firmware = config.PACKAGE args;
+        }
+      );
 
-      packages.corne-update = inputs.zmk-nix.packages.${system}.update;
+      update.PACKAGE = ifSupported ({ system, ... }: inputs.zmk-nix.packages.${system}.update);
 
-      devShells.corne = inputs.zmk-nix.devShells.${system}.default;
+      SHELL = ifSupported ({ system, ... }: inputs.zmk-nix.devShells.${system}.default);
     };
 }

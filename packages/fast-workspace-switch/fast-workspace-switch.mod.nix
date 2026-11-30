@@ -1,19 +1,19 @@
+{ lib, ... }:
+let
+  inherit (lib.lists) last;
+in
 {
-  perSystem =
-    { pkgs, ... }:
+  flake.dns.software.hate.fast-workspace-switch =
+    { config, ... }:
     {
-      packages.fast-workspace-switch = pkgs.callPackage (
-        {
-          stdenv,
-          writeText,
-          lib,
-        }:
-        stdenv.mkDerivation {
-          pname = "fast-workspace-switch";
+      PACKAGE =
+        { pkgs, ... }:
+        pkgs.stdenv.mkDerivation (finalAttrs: {
+          pname = last config.FQDN;
           version = "1.1.0";
 
           # SLOP: START
-          src = writeText "fast-workspace-switch.m" /* objective-c */ ''
+          src = pkgs.writeText "${finalAttrs.pname}.m" /* objective-c */ ''
             #import <AppKit/AppKit.h>
             #include <dlfcn.h>
             #include <errno.h>
@@ -316,20 +316,19 @@
               -framework AppKit \
               -framework CoreGraphics \
               -framework CoreFoundation \
-              -o fast-workspace-switch $src
+              -o "$pname" "$src"
           '';
 
           installPhase = /* bash */ ''
             mkdir --parents "$out/bin"
-            install --mode=755 fast-workspace-switch "$out/bin/"
+            install --mode=755 "$pname" "$out/bin/"
           '';
 
           meta = {
             description = "Fast workspace switcher for Darwin";
             platforms = lib.platforms.darwin;
-            mainProgram = "fast-workspace-switch";
+            mainProgram = finalAttrs.pname;
           };
-        }
-      ) { };
+        });
     };
 }
