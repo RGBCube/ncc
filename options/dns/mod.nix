@@ -1,9 +1,11 @@
 {
+  flake-parts-lib,
   lib,
   self,
   ...
 }@toplevelInputs:
 let
+  inherit (flake-parts-lib) mkTransposedPerSystemModule;
   inherit (lib.attrsets)
     attrNames
     mapAttrs
@@ -11,17 +13,17 @@ let
     unionOfDisjoint
     ;
   inherit (lib.dns) foldTree;
-  inherit (lib.lists) all removePrefix;
+  inherit (lib.lists) all removePrefix singleton;
   inherit (lib.options) getChildOptions mkOption mkSubmoduleOption;
   inherit (lib.strings) match;
-  inherit (lib.trivial) isFunction;
+  inherit (lib.trivial) const isFunction;
   inherit (lib.types)
     addCheck
+    attrsOf
     lazyAttrsOf
     raw
     ;
   inherit (lib.types.dns) name;
-
 in
 {
   options.flake.dns =
@@ -40,7 +42,7 @@ in
         {
           # Child labels are lowercase, so an uppercase label here is a typo'd record type (like AAA) rather than a subdomain.
           freeformType =
-            addCheck (lazyAttrsOf (getChildOptions toplevelInputs.options.flake).dns.type) (
+            addCheck (attrsOf (getChildOptions toplevelInputs.options.flake).dns.type) (
               children: children |> attrNames |> all (label: match ".*[A-Z].*" label == null)
             )
             // {
@@ -64,20 +66,31 @@ in
         }
       );
 
-  config.perSystem =
-    { config, pkgs, ... }:
-    {
-      packages.dns = pkgs.emptyDirectory.overrideAttrs {
-        name = "dns";
-        passthru =
-          self.dns
-          |> foldTree (
-            node: children:
-            (node |> mapAttrs (_: value: if isFunction value then value config.allModuleArgs else value))
-            // unionOfDisjoint children {
-              _CHILDREN = children;
-            }
-          );
+  imports =
+    singleton
+    <| mkTransposedPerSystemModule {
+      name = "dnsFor";
+      file = ./mod.nix;
+      option = mkOption {
+        type = raw;
+        description = "The DNS name trie with per-system functions evaluated.";
       };
+    };
+
+  config.perSystem =
+    { config, ... }:
+    let
+      forSystem = value: if isFunction value then value config.allModuleArgs else value;
+    in
+    {
+      dnsFor =
+        self.dns
+        |> foldTree (
+          node: children:
+          (node |> mapAttrs (const forSystem))
+          // unionOfDisjoint children {
+            _CHILDREN = children;
+          }
+        );
     };
 }

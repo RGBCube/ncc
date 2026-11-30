@@ -33,6 +33,7 @@ in
     in
     {
       system.services.resolver.hickory-dns.zones =
-        singleton self.packages.${pkgs.stdenv.hostPlatform.system}.dns.software.hate;
+        singleton
+          self.dnsFor.${pkgs.stdenv.hostPlatform.system}.software.hate;
     };
 }
