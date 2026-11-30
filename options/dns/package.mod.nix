@@ -42,6 +42,7 @@ in
           drvPath = { };
           meta = { };
           name = { };
+          out = { };
           outPath = { };
           outputName = { };
           type = { };
@@ -62,7 +63,7 @@ in
         |> foldTree (
           node: children:
           singleton node.CHECK ++ attrValues children
-          |> pkgs.linkFarmFromDrvs (node.FQDN ++ singleton "check" |> name.render)
+          |> pkgs.linkFarmFromDrvs (name.render node.FQDN)
           |> mkNode children
         );
     };
