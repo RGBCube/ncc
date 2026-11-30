@@ -15,7 +15,7 @@ let
   inherit (lib.modules) mkIf;
   inherit (lib.options) mkOption mkSubmoduleOption;
   inherit (lib.strings) toJSON;
-  inherit (lib.trivial) mapNullable;
+  inherit (lib.trivial) const mapNullable;
   inherit (lib.types)
     deferredModule
     enum
@@ -136,6 +136,10 @@ in
             }
           );
         };
+
+      config.PACKAGE = mkIf (options.SYSTEM.value != null) (
+        const config.SYSTEM.config.system.build.toplevel
+      );
 
       config.deploy = mkIf (options.SYSTEM.value != null) {
         PACKAGE =
