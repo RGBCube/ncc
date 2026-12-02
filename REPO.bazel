@@ -1,0 +1,6 @@
+ignore_directories([
+    "**/.direnv",
+    "**/.git",
+    "**/.jj",
+    "**/target",
+])

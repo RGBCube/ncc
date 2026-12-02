@@ -15,6 +15,10 @@
 
 !flake.nix
 !flake.lock
+!BUILD.bazel
+!MODULE.bazel
+!MODULE.bazel.lock
+!REPO.bazel
 
 !*.nix
 !*.nu
@@ -29,8 +33,12 @@
 !packages/
 !packages/**/
 packages/*/.direnv/
+packages/*/bazel-*
 packages/*/target/
+!packages/**/*.bazel
+!packages/**/*.kt
 !packages/**/*.rs
 !packages/**/*.toml
+!packages/**/AndroidManifest.xml
 !packages/**/Cargo.lock
 !packages/**/.envrc

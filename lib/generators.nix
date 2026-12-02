@@ -3,10 +3,21 @@ let
   inherit (self)
     attrNames
     isAttrs
+    isBool
+    isDerivation
+    isInt
     removeAttrs
     toJSON
     ;
-  inherit (self.attrsets) getAttr mapAttrsToList;
+  inherit (self.trivial) boolToString const flip;
+  inherit (self.cli) toCommandLine;
+  inherit (self.attrsets)
+    genAttrs
+    getAttr
+    intersectAttrs
+    mapAttrs
+    mapAttrsToList
+    ;
   inherit (self.strings)
     concatLines
     concatStringsSep
@@ -196,5 +207,63 @@ in
       ) entries
     )
     |> flatten
+    |> concatLines;
+
+  # Bazel rc files (.bazelrc).
+  generators.toBazelrc =
+    commands:
+    let
+      formatArg =
+        value:
+        if isBool value then
+          boolToString value
+        else if isInt value then
+          toString value
+        else
+          "${value}";
+
+      flattenValue =
+        value:
+        if isAttrs value && !isDerivation value then
+          value
+          |> toCommandLine (option: {
+            inherit option formatArg;
+            sep = "=";
+            explicitBool = false;
+          })
+        else
+          value;
+
+      renderCommand =
+        command: flags:
+        flags
+        |> mapAttrs (const flattenValue)
+        |> toCommandLine (name: {
+          option = "${command} --${name}";
+          sep = "=";
+          explicitBool = true;
+          inherit formatArg;
+        });
+
+      directives = [
+        "import"
+        "try-import"
+      ];
+    in
+    (
+      commands
+      |> intersectAttrs (genAttrs directives <| const null)
+      |> toCommandLine (option: {
+        inherit option formatArg;
+        sep = " ";
+        explicitBool = false;
+      })
+    )
+    ++ (
+      commands
+      |> flip removeAttrs directives
+      |> mapAttrsToList renderCommand
+      |> concatLists
+    )
     |> concatLines;
 }

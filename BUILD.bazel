@@ -1,0 +1,9 @@
+load("@rules_kotlin//kotlin:core.bzl", "define_kt_toolchain")
+
+define_kt_toolchain(
+    name = "kotlin_toolchain",
+    experimental_report_unused_deps = "warn",
+    experimental_strict_kotlin_deps = "error",
+    experimental_use_abi_jars = True,
+    jvm_target = "21",
+)
