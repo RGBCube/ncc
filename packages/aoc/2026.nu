@@ -1,4 +1,7 @@
-use std repeat
+use std [
+  repeat
+  "assert equal"
+]
 
 def year2026-day01-part1 []: string -> int {
   lines
@@ -40,4 +43,45 @@ def year2026-day02-part2 []: string -> int {
   | reduce --fold [] {|next, acc| $acc ++ ($next.value | repeat $next.count) }
   | str join
   | year2026-day02-part1
+}
+
+def year2026-day03-part1 []: string -> int {
+  year2026-day03-part2 --no-flip
+}
+
+def year2026-day03-part2 [--no-flip]: string -> int {
+  let grid = $in | lines | each { split chars }
+
+  let length = $grid | length
+  $grid | each { assert equal $length ($in | length) "grid must be a square" }
+
+  $grid | enumerate | each --flatten {|ix|
+    let x = $ix.index
+
+    $ix.item | enumerate | each --flatten {|iy|
+      let y = $iy.index
+
+      # check each possible square from this position to bottom right
+      let offset = [$x $y] | math max | $length - $in # the amount to search in either direction
+
+      # nushell 1..<0 is [1] which is retarded so we have to correct it
+      # NB: rust has 1..0 as [] which is sane and the correct way
+      #
+      # start at one so a single # isn't considered a square
+      (if $offset == 0 { [] } else { 1..<$offset }) | each --flatten {|offset|
+        # non-inclusive because if we include it, then 0 and
+        # $offset flipsets are the exact same and we count twice
+        if $no_flip { [0] } else { 0..<$offset } | each --flatten {|flipset|
+          let top_left     = $grid | get ($x           + $flipset) | get ($y                     ); if $top_left     != "#" { return [] }
+          let top_right    = $grid | get ($x + $offset           ) | get ($y           + $flipset); if $top_right    != "#" { return [] }
+          let bottom_left  = $grid | get ($x                     ) | get ($y + $offset - $flipset); if $bottom_left  != "#" { return [] }
+          let bottom_right = $grid | get ($x + $offset - $flipset) | get ($y + $offset           ); if $bottom_right != "#" { return [] }
+
+          # [{ x: $x, y: $y, offset: $offset, flipset: $flipset }]
+          [true] # faster
+        }
+      }
+    }
+  }
+  | length
 }
