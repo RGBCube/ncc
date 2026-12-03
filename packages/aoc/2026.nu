@@ -85,3 +85,34 @@ def year2026-day03-part2 [--no-flip]: string -> int {
   }
   | length
 }
+
+def year2026-day04-part1 []: string -> int {
+  lines
+  | each {|line|
+    for len in 1.. {
+      mut template = "?" | repeat $len
+      mut fail = false
+
+      for part in ($line | split chars | window $len --stride $len --remainder) {
+        for c in ($part | enumerate) {
+          match [($template | get $c.index), $c.item] {
+            [_   , "?" ] => {                                                 }
+            ["?" , $can] => { $template = $template | upsert $c.index $c.item }
+            # or:              continue 'len, if nu had labeled continue
+            [$tar, $can] => { $fail = $fail or ($tar != $can)                 }
+          }
+        }
+      }
+
+      if not $fail { return $len }
+    }
+
+    error make { msg: "unreachable" }
+  }
+  | math sum
+}
+
+def year2026-day04-part2 []: string -> int {
+  str replace --all "\n" ""
+  | year2026-day04-part1
+}
