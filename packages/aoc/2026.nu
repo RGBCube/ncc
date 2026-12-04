@@ -3,6 +3,19 @@ use std [
   "assert equal"
 ]
 
+def product [limit: int] {
+  let items = $in
+
+  if $limit == 0 {
+    return [[]]
+  }
+
+  $items
+  | product ($limit - 1)
+  | each --flatten {|prefix| $items | each {|item| [...$prefix $item] }
+  }
+}
+
 def year2026-day01-part1 []: string -> int {
   lines
   | uniq --count
@@ -115,4 +128,53 @@ def year2026-day04-part1 []: string -> int {
 def year2026-day04-part2 []: string -> int {
   str replace --all "\n" ""
   | year2026-day04-part1
+}
+
+def year2026-day05 []: string -> record<part1: number, part2: number> {
+  let buttons = split row " "
+  | each { match ($in | str substring 1..<-1) {
+    "oct"                                       => {|x| $x | format number --no-prefix | get octal      | into int   }
+    $rule if (try { $rule | into int }) != null => {|x| $"($x | into string)($rule)"                    | into int   }
+    "bksp"                                      => {|x|                                        $x /  10 | math floor }
+    $rule if $rule starts-with "/"              => {|x| $rule | str substring 1.. | into int | $x / $in | math floor }
+    $rule if $rule starts-with "*"              => {|x| $rule | str substring 1.. | into int | $x * $in              }
+    $rule => {|x|
+      let parts = $rule | split row --number 2 "->"
+
+      $x | into string | str replace --all ($parts.0) ($parts.1) | into int
+    }
+  } }
+
+  {
+    part1: ($buttons
+    | product 3
+    | each { reduce --fold 0 {|fn, acc| do $fn $acc } }
+    | uniq
+    | math sum)
+
+    part2: (do {
+      mut seen = []
+      mut fresh = [0]
+
+      while ($fresh | is-not-empty) {
+        $fresh = $fresh
+        | each --flatten {|value| $buttons | each {|button| do $button $value } }
+        | where { $in <= 9999 }
+        | uniq
+        | where { $in not-in $seen }
+
+        $seen ++= $fresh
+      }
+
+      $seen | math sum
+    })
+  }
+}
+
+def year2026-day05-part1 []: string -> int {
+  year2026-day05 | get part1
+}
+
+def year2026-day05-part2 []: string -> int {
+  year2026-day05 | get part2
 }
