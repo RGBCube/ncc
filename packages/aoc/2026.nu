@@ -178,3 +178,121 @@ def year2026-day05-part1 []: string -> int {
 def year2026-day05-part2 []: string -> int {
   year2026-day05 | get part2
 }
+
+module year2026-day06 {
+  def nodes []: string -> table {
+    lines
+    | each --flatten {
+      let parts = $in | split row --number 2 "-"
+
+      $parts.1 | split row "," | each {|neighbor| [ $parts.0 $neighbor ] }
+    }
+    | reduce --fold {} {|next|
+        upsert $next.0 { default [] | append $next.1 }
+      | upsert $next.1 { default [] | append $next.0 }
+    }
+    | transpose value neighbors
+  }
+
+  def expand-edgeset [--nodes: any] {
+    let edgeset = $in
+
+    let prev = $edgeset | get ($edgeset | length | $in - 2); let prev_values = $prev | each { get value }
+    let curr = $edgeset | get ($edgeset | length | $in - 1); let curr_values = $curr | each { get value }
+    let next = $nodes | where {|node| ($node.value not-in $prev_values) and ($node.neighbors | intersect $curr_values | $in != []) }
+
+    [...$edgeset $next]
+  }
+
+  def distances [--nodes: any] {
+    let node = $in
+
+    mut edgeset = [[], [$node]]
+
+    while ($edgeset | last | is-not-empty) {
+      $edgeset = $edgeset | expand-edgeset --nodes $nodes
+    }
+
+    $edgeset
+    | enumerate
+    | each --flatten {|edge|
+      $edge.item | each {|node| {
+        key: $node.value
+        val: ($edge.index - 1) # index 1 is the center node, and its offset is zero
+      } }
+    }
+    | transpose --header-row --as-record
+  }
+
+  export def part1 []: string -> int {
+    let nodes = nodes
+
+    mut edgesets = $nodes | where { get neighbors | length | $in == 2 } | each { [[], [$in]] }
+
+    loop {
+      $edgesets
+      | each { last }
+      | reduce {|edge| intersect $edge }
+      | try { first | get value | return $in }
+
+      $edgesets = $edgesets | each { expand-edgeset --nodes $nodes }
+    }
+
+    999999999999999999 # unreachable
+  }
+
+  export def part2 []: string -> string {
+    let nodes = nodes
+    let corners = $nodes | where { get neighbors | length | $in == 2 }
+
+    let distances0 = $corners.0 | distances --nodes $nodes
+    let distances1 = $corners
+    | skip 1
+    | sort-by {|corner| $distances0 | get $corner.value }
+    | first # get the closest corner, avoid the opposite
+    | distances --nodes $nodes
+
+    let one_x = 30
+    let one_y = 47
+    let one_delta = {|name|
+      let distance0 = $distances0 | get $name | $in - $distances0."1"
+      let distance1 = $distances1 | get $name | $in - $distances1."1"
+      {
+        dy: ($distance0 + $distance1 | $in // 2)
+        dx: ($distance0 - $distance1 | $in // 2)
+      }
+    }
+
+    let orients = [
+      {|dt| { dy:  $dt.dy,   dx:  $dt.dx } }
+      {|dt| { dy:  $dt.dy,   dx: (-$dt.dx) } }
+      {|dt| { dy: (-$dt.dy), dx:  $dt.dx } }
+      {|dt| { dy: (-$dt.dy), dx: (-$dt.dx) } }
+
+      {|dt| { dy:  $dt.dx,   dx:  $dt.dy } }
+      {|dt| { dy:  $dt.dx,   dx: (-$dt.dy) } }
+      {|dt| { dy: (-$dt.dx), dx:  $dt.dy } }
+      {|dt| { dy: (-$dt.dx), dx: (-$dt.dy) } }
+    ]
+
+    let orient = $orients
+    | where {|orient|
+      let ok2 = do $orient (do $one_delta "2") | $in == { dy: (29 - $one_y), dx: (59 - $one_x) }
+      let ok3 = do $orient (do $one_delta "3") | $in == { dy: (56 - $one_y), dx: (35 - $one_x) }
+
+      $ok2 and $ok3
+    }
+    | first
+
+    do $orient (do $one_delta "2026") | $"($one_y + $in.dy),($one_x + $in.dx)"
+  }
+}
+use year2026-day06
+
+def year2026-day06-part1 []: string -> int {
+  year2026-day06 part1
+}
+
+def year2026-day06-part2 []: string -> string {
+  year2026-day06 part2
+}
