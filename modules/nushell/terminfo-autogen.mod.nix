@@ -105,21 +105,14 @@
         }
 
         def terminfo-escape []: string -> string {
+          # XTGETTCAP returns printable terminfo escapes (\E, \r, \n, \,, \:, \\)
+          # already escaped for parameterized capabilities, so only escape raw
+          # control bytes here.
           split chars
           | each {|character|
             match $character {
               "\u{0}" => '\200'
               "\e" => '\E'
-              "\n" => '\n'
-              "\r" => '\r'
-              "\t" => '\t'
-              "\b" => '\b'
-              "\f" => '\f'
-              " " => '\s'
-              "," => '\,'
-              ":" => '\:'
-              "^" => '\^'
-              "\\" => '\\'
               "\u{7f}" => '^?'
               $c if $c < ' ' => $"^(char --integer (($c | encode utf-8 | into int) + 64))"
               _ => $character
