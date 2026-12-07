@@ -1,17 +1,17 @@
 { self, ... }:
 {
   flake.darwinModules.communication.imports = [
-    self.darwinModules.discord
+    # self.darwinModules.discord
     self.darwinModules.signal-desktop
-    self.darwinModules.whatsapp
-    self.darwinModules.zulip
+    # self.darwinModules.whatsapp
+    # self.darwinModules.zulip
   ];
 
   flake.homeModules.communication.imports = [
-    self.homeModules.discord
+    # self.homeModules.discord
     self.homeModules.signal-desktop
-    self.homeModules.whatsapp
-    self.homeModules.zulip
+    # self.homeModules.whatsapp
+    # self.homeModules.zulip
   ];
 
   flake.darwinModules.discord =
