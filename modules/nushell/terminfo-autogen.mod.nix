@@ -1,5 +1,13 @@
-{ self, ... }:
+{ self, lib, ... }:
+let
+  inherit (lib.lists) singleton;
+in
 {
+  flake.nixosModules.shell = self.nixosModules.terminfo-autogen;
+  flake.nixosModules.terminfo-autogen = {
+    disabledModules = singleton "config/terminfo.nix";
+  };
+
   flake.homeModules.shell = self.homeModules.terminfo-autogen;
   flake.homeModules.terminfo-autogen =
     { pkgs, lib, ... }:
