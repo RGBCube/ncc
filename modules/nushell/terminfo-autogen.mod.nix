@@ -175,18 +175,20 @@ in
       '';
     in
     {
-      xdg.config.files."nushell/config.nu".text = /* nu */ ''
-        use ${terminfo-autogen}/terminfo-autogen.nu
+      xdg.config.files."nushell/config.nu".text = "source ${
+        pkgs.writeText "terminfo-autogen.nu" /* nu */ ''
+          use ${terminfo-autogen}/terminfo-autogen.nu
 
-        $env.config.hooks.pre_prompt ++= [{
-          __terminfo_autogen: true
-          code: {||
-            $env.config.hooks.pre_prompt = $env.config.hooks.pre_prompt
-            | where { try { $in.__terminfo_autogen? } | default false | not $in }
+          $env.config.hooks.pre_prompt ++= [{
+            __terminfo_autogen: true
+            code: {||
+              $env.config.hooks.pre_prompt = $env.config.hooks.pre_prompt
+              | where { try { $in.__terminfo_autogen? } | default false | not $in }
 
-            terminfo-autogen
-          }
-        }]
-      '';
+              terminfo-autogen
+            }
+          }]
+        ''
+      }";
     };
 }

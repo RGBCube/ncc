@@ -122,9 +122,10 @@
       '';
     in
     {
-      xdg.config.files."nushell/config.nu".text = # nu
-        ''
+      xdg.config.files."nushell/config.nu".text = "source ${
+        pkgs.writeText "dump.nu" /* nu */ ''
           use ${dump}/dump.nu
-        '';
+        ''
+      }";
     };
 }

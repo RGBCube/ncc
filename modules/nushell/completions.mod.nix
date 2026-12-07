@@ -33,7 +33,7 @@
       };
 
       completions = pkgs.stdenvNoCC.mkDerivation {
-        name = "nushell-extern-completions.nu";
+        name = "nushell-completions.nu";
 
         PATH = makeBinPath [
           pkgs.carapace
