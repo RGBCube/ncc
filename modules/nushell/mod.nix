@@ -35,7 +35,7 @@
       assertions = singleton {
         assertion =
           hashString "sha256" config.environment.extraInit
-          == "a9821b1c10a863d80fb60b639194548fbcb46a1fa57726beb777cbfd0b79a32c";
+          == "0675b874540e7764b871cff0bc21d11ac48df78d46a0b6dfb397c959358c1e6f";
         message = ''
           nushell: environment.extraInit changed, update system.build.setEnvironmentNu's Nu translation.
 
