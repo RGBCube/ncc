@@ -64,28 +64,25 @@
         "--RAW-CONTROL-CHARS"
       ];
 
-      xdg.config.files."nushell/aliases.nu".value = {
-        less = "^$env.PAGER";
+      xdg.config.files."nushell/settings.nu".value.abbreviations.less = "^$env.PAGER";
+      xdg.config.files."nushell/aliases.nu".value.cat =
+        getExe
+        <| pkgs.writers.writeNuBin "cat" /* nu */ ''
+          def --wrapped main [...arguments: string] {
+            let split = $arguments | group-by {|arg| if ($arg | path exists) { "files" } else { "options" } }
 
-        cat =
-          getExe
-          <| pkgs.writers.writeNuBin "cat" /* nu */ ''
-            def --wrapped main [...arguments: string] {
-              let split = $arguments | group-by {|arg| if ($arg | path exists) { "files" } else { "options" } }
+            match ($split.files? | default [] | length) {
+              1 if (is-terminal --stdout) => {
+                $env.LESSOPEN = $"||${getExe pkgs.bat} ($split.options? | default [] | str join ' ') --color always -- %s"
+                exec $env.PAGER ...$split.files
+              }
 
-              match ($split.files? | default [] | length) {
-                1 if (is-terminal --stdout) => {
-                  $env.LESSOPEN = $"||${getExe pkgs.bat} ($split.options? | default [] | str join ' ') --color always -- %s"
-                  exec $env.PAGER ...$split.files
-                }
-
-                _ => {
-                  exec ${getExe pkgs.bat} ...$arguments
-                }
+              _ => {
+                exec ${getExe pkgs.bat} ...$arguments
               }
             }
-          '';
-      };
+          }
+        '';
 
       packages = singleton pkgs.bat;
 

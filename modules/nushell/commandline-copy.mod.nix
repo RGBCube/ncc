@@ -12,7 +12,7 @@
           #
           # Custom themes can produce a lot more ansi color codes and make the output
           # exceed discord's character limits
-          def nu-highlight-default [] {
+          def nu-highlight-default []: string -> string {
             let input = $in
             $env.config.color_config = {}
             $input | nu-highlight
@@ -25,12 +25,13 @@
           def "nu-keybind commandline-copy" []: nothing -> nothing {
             commandline
             | nu-highlight-default
+            | ansi opt --compat
             | [
               "```ansi"
               $in
               "```"
             ]
-            | str join (char nl)
+            | str join (char newline)
             | clip copy52 --ansi
           }
 
@@ -42,7 +43,7 @@
               mode: [ helix_insert helix_normal helix_select ]
               event: {
                 send: executehostcommand
-                cmd: 'nu-keybind commandline-copy'
+                cmd: "nu-keybind commandline-copy"
               }
             }
           ]

@@ -188,6 +188,9 @@
       files.".hushlogin" = mkIf osConfig.nixpkgs.hostPlatform.isDarwin { text = ""; };
 
       packages = [
+        pkgs.pstree
+        pkgs.eza
+
         package
         pkgs.uutils-coreutils-noprefix
       ];
@@ -207,12 +210,7 @@
 
         show_banner = false;
 
-        edit_mode = "helix";
-        cursor_shape.helix_insert = "line";
-        cursor_shape.helix_normal = "block";
-        cursor_shape.helix_select = "underscore";
-
-        completions.algorithm = "substring";
+        completions.algorithm = "fuzzy";
 
         use_kitty_protocol = true;
         shell_integration.osc9_9 = true;
@@ -222,80 +220,72 @@
         table.mode = "single";
         table.header_on_separator = true;
         table.footer_inheritance = true;
+
+        abbreviations.la = "ls --all";
+        abbreviations.ll = "ls --long";
+        abbreviations.lla = "ls --long --all";
+
+        abbreviations.cp = "cp --recursive --verbose --progress";
+        abbreviations.mv = "mv --verbose";
+        abbreviations.rm = "rm --recursive --verbose";
+
+        abbreviations.e = "^$env.EDITOR";
+
+        abbreviations.pstree = "pstree -g 3";
+        abbreviations.tree = "eza --tree --git-ignore --group-directories-first";
       };
 
       xdg.config.files."nushell/aliases.nu".generator =
         aliases: aliases |> mapAttrsToList (name: body: "alias ${name} = ${body}") |> concatLines;
-      xdg.config.files."nushell/aliases.nu".value = {
-        e = "^$env.EDITOR";
 
-        la = "ls --all";
-        ll = "ls --long";
-        lla = "ls --long --all";
+      xdg.config.files."nushell/extra.nu".text = /* nu */ ''
+        ulimit --file-descriptor-count hard
 
-        cp = "cp --recursive --verbose --progress";
-        mv = "mv --verbose";
-        rm = "rm --recursive --verbose";
+        $env.config.table.missing_value_symbol = $"(ansi magenta_bold)nope(ansi reset)"
 
-        pstree = "${getExe pkgs.pstree} -g 3";
-        tree = "${getExe pkgs.eza} --tree --git-ignore --group-directories-first";
-      };
+        $env.config.datetime_format.normal = $"(ansi blue_bold)%Y(ansi reset)(ansi yellow)-(ansi blue_bold)%m(ansi reset)(ansi yellow)-(ansi blue_bold)%d(ansi reset)(ansi black)T(ansi magenta_bold)%H(ansi reset)(ansi yellow):(ansi magenta_bold)%M(ansi reset)(ansi yellow):(ansi magenta_bold)%S(ansi reset)"
+
+        $env.config.max_last_result_size = 10mb
+
+        # Create a directory and cd into it.
+        def --env mc [path: path]: nothing -> nothing {
+          mkdir $path
+          cd $path
+        }
+
+        # Create a directory, cd into it and initialize version control.
+        def --env mcg [path: path]: nothing -> nothing {
+          mkdir $path
+          cd $path
+          jj git init
+        }
+
+        # `which`, but with the paths of externals canonicalized.
+        def realwhich [
+          ...applications: string
+          --all (-a) # List all executables.
+        ]: nothing -> table {
+          which ...$applications --all=$all
+          | update path {|row| match $row.type {
+            "external" => { $row.path | path expand }
+            _ => $row.path
+          } }
+        }
+      '';
 
       xdg.config.files."nushell/config.nu".text = mkMerge [
         (
           mkIf osConfig.nixpkgs.hostPlatform.isLinux
-          <| mkOrder 100 /* nu */ ''
-            source ${osConfig.system.build.setEnvironmentNu}
-          ''
+          <| mkOrder 100 "source ${osConfig.system.build.setEnvironmentNu}"
         )
 
         (mkOrder 200 /* nu */ ''
           load-env (r###'${toJSON config.environment.sessionVariables}'### | from json)
         '')
 
-        (mkOrder 300 /* nu */ ''
-          source ${config.xdg.config.files."nushell/settings.nu".source}
-        '')
-        (mkOrder 400 /* nu */ ''
-          source ${config.xdg.config.files."nushell/aliases.nu".source}
-        '')
-
-        (mkAfter "source ${
-          pkgs.writeText "nushell-extra.nu" /* nu */ ''
-            ulimit --file-descriptor-count hard
-
-            $env.config.table.missing_value_symbol = $"(ansi magenta_bold)nope(ansi reset)"
-
-            $env.config.datetime_format.normal = $"(ansi blue_bold)%Y(ansi reset)(ansi yellow)-(ansi blue_bold)%m(ansi reset)(ansi yellow)-(ansi blue_bold)%d(ansi reset)(ansi black)T(ansi magenta_bold)%H(ansi reset)(ansi yellow):(ansi magenta_bold)%M(ansi reset)(ansi yellow):(ansi magenta_bold)%S(ansi reset)"
-
-            $env.config.max_last_result_size = 10mb
-
-            # Create a directory and cd into it.
-            def --env mc [path: path]: nothing -> nothing {
-              mkdir $path
-              cd $path
-            }
-
-            # Create a directory, cd into it and initialize version control.
-            def --env mcg [path: path]: nothing -> nothing {
-              mkdir $path
-              cd $path
-              jj git init
-            }
-
-            # `which`, but with the paths of externals canonicalized.
-            def realwhich [
-              ...applications: string
-              --all (-a) # List all executables.
-            ]: nothing -> table {
-              which --all=$all ...$applications
-              | update path {|row| match $row.type {
-                  "external" => { $row.path | path expand }
-                  _ => $row.path
-                } }
-            }
-          ''
-        }")
+        (mkOrder 300 "source ${config.xdg.config.files."nushell/settings.nu".source}")
+        (mkOrder 400 "source ${config.xdg.config.files."nushell/aliases.nu".source}")
+        (mkAfter "source ${config.xdg.config.files."nushell/extra.nu".source}")
       ];
     };
 }

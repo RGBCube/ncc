@@ -1,6 +1,10 @@
 { self, inputs, ... }:
 {
-  flake.homeModules.shell = self.homeModules.helix;
+  flake.homeModules.shell.imports = [
+    self.homeModules.helix
+    self.homeModules.helix-nushell
+  ];
+
   flake.homeModules.helix =
     {
       lib,
@@ -263,5 +267,57 @@
           language.vue = denoFor "vue" { };
           language.yaml = denoFor "yaml" { };
         };
+    };
+
+  flake.homeModules.helix-nushell =
+    { config, lib, ... }:
+    let
+      inherit (lib.attrsets)
+        getAttr
+        mapAttrs'
+        nameValuePair
+        optionalAttrs
+        recursiveUpdate
+        ;
+      inherit (lib.trivial) importTOML;
+
+      load =
+        name:
+        let
+          theme = importTOML "${inputs.helix}/runtime/themes/${name}.toml";
+        in
+        theme |> recursiveUpdate (optionalAttrs (theme ? inherits) <| load theme.inherits);
+
+      theme = load config.xdg.config.files."helix/config.toml".value.theme;
+
+      color = color: theme.palette.${color} or color;
+    in
+    {
+      xdg.config.files."nushell/settings.nu".value = {
+        edit_mode = "helix";
+        cursor_shape =
+          config.xdg.config.files."helix/config.toml".value.editor.cursor-shape
+          |> mapAttrs' (
+            mode: value:
+            nameValuePair "helix_${mode}"
+            <| getAttr value {
+              bar = "line";
+              block = "block";
+              underline = "underscore";
+            }
+          );
+
+        color_config.selection = {
+          bg = color <| theme."ui.selection.primary".bg or theme."ui.selection".bg;
+          attr = "normal";
+        };
+        color_config.selection_cursor = {
+          attr = "normal";
+        };
+      };
+
+      xdg.config.files."nushell/extra.nu".text = /* nu */ ''
+        $env.config.buffer_editor = [ $env.EDITOR "{file}:{line}:{col}" ]
+      '';
     };
 }
