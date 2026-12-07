@@ -16,7 +16,7 @@
       inherit (lib.strings) makeBinPath;
 
       completionSources = pkgs.buildEnv {
-        name = "nushell-completion-sources";
+        name = "completion-sources";
         paths = config.packages ++ osConfig.environment.systemPackages;
         extraOutputsToInstall = [
           "out"
@@ -33,7 +33,7 @@
       };
 
       completions = pkgs.stdenvNoCC.mkDerivation {
-        name = "nushell-completions.nu";
+        name = "completions.nu";
 
         PATH = makeBinPath [
           pkgs.carapace

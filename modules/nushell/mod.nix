@@ -172,14 +172,16 @@
       ...
     }:
     let
+      inherit (lib.trivial) const;
       inherit (lib.meta) getExe;
       inherit (lib.modules)
+        mkDefault
         mkIf
         mkAfter
         mkMerge
         mkOrder
         ;
-      inherit (lib.attrsets) mapAttrsToList;
+      inherit (lib.attrsets) mapAttrs mapAttrsToList;
       inherit (lib.strings) concatLines toJSON;
 
       package = pkgs.nushell;
@@ -200,6 +202,12 @@
           SHELL=${getExe package} exec ${getExe package} --login
         '';
       };
+
+      xdg.config.files."nushell/environment.nu".generator = environment: /* nu */ ''
+        load-env (r###'${toJSON environment}'### | from json)
+      '';
+      xdg.config.files."nushell/environment.nu".value =
+        config.environment.sessionVariables |> mapAttrs (const mkDefault);
 
       xdg.config.files."nushell/settings.nu".generator = settings: /* nu */ ''
         $env.config = $env.config | merge deep (r###'${toJSON settings}'### | from json)
@@ -279,10 +287,7 @@
           <| mkOrder 100 "source ${osConfig.system.build.setEnvironmentNu}"
         )
 
-        (mkOrder 200 /* nu */ ''
-          load-env (r###'${toJSON config.environment.sessionVariables}'### | from json)
-        '')
-
+        (mkOrder 200 "source ${config.xdg.config.files."nushell/environment.nu".source}")
         (mkOrder 300 "source ${config.xdg.config.files."nushell/settings.nu".source}")
         (mkOrder 400 "source ${config.xdg.config.files."nushell/aliases.nu".source}")
         (mkAfter "source ${config.xdg.config.files."nushell/extra.nu".source}")
