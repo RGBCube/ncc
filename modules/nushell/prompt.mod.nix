@@ -88,7 +88,7 @@
               | str join $"(ansi reset) "
               | $" ($in)(ansi reset)"
 
-              let right = if ($jj_workspace_root | is-not-empty) { try {
+              let right = if ($jj_workspace_root | is-not-empty) {
                 ^jj --ignore-working-copy --no-integrate-operation --quiet --color always log --no-graph --revisions @ --template '${/* jjtemplate */ ''
                   separate(
                     " ",
@@ -118,8 +118,8 @@
                     if(divergent, label("divergent prefix", "(divergent)")),
                     if(hidden, label("hidden prefix", "(hidden)")),
                   )
-                ''}' err> $null_device
-              } } | default ""
+                ''}'
+              } | default ""
 
               $env.__prompt = {
                 normal: $"(ansi light_yellow_bold)┏($segments)━(ansi reset)($body)(char newline)"
