@@ -154,6 +154,7 @@ let
   allowed.paths = [
     "/etc/profiles"
     "/nix/store"
+    "/run/current-system"
   ];
 in
 {
