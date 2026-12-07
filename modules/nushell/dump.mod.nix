@@ -41,6 +41,9 @@
           let dump_parent_contents = glob ($dump_prefix | path parse | get parent | path join "**" "*.md")
           let dump_matches = $dump_parent_contents | where { str starts-with $dump_prefix }
 
+          # ls footgun, will list pwd if no args :D
+          if ($dump_matches | is-empty) { return [] }
+
           ls ...$dump_matches | each {
             merge { path: $in.name }
             | select path size modified
@@ -67,7 +70,7 @@
           mkdir ($dump_path | path parse | get parent)
           touch $dump_path
 
-          let old_dump_hash = open $dump_path | hash sha256
+          let old_dump_hash = open --raw $dump_path | hash sha256
 
           ^$env.EDITOR $dump_path
 
@@ -75,7 +78,7 @@
           if $dump_size == 0b {
             print $"(ansi red)thought dump was emptied(ansi reset)"
             delete $namespace --existed-before ($old_dump_size != null)
-          } else if $old_dump_hash == (open $dump_path | hash sha256) {
+          } else if $old_dump_hash == (open --raw $dump_path | hash sha256) {
             print $"(ansi yellow)thought dump was not modified, doing nothing(ansi reset)"
           } else {
             print $"(ansi magenta)thought dump was edited(ansi reset)"
@@ -101,10 +104,8 @@
           let dump_path = $namespace | to-path
           let parent_path = $dump_path | path parse | get parent
 
-          print $"(ansi red)deleting thought dump...(ansi reset)"
-          print --no-newline (ansi red)
-          rm --verbose $dump_path
-          print --no-newline (ansi reset)
+          print $"(ansi red)deleting thought dump ($dump_path)...(ansi reset)"
+          rm $dump_path
 
           if (ls $parent_path | length) == 0 {
             print $"(ansi red)parent folder is empty, deleting that too...(ansi reset)"
