@@ -8,7 +8,6 @@
   ];
 
   flake.homeModules.communication.imports = [
-    self.homeModules.cinny
     self.homeModules.discord
     self.homeModules.signal-desktop
     self.homeModules.whatsapp
@@ -141,15 +140,6 @@
     in
     {
       packages = optional osConfig.nixpkgs.hostPlatform.isLinux pkgs.zulip;
-    };
-
-  flake.homeModules.cinny =
-    { lib, pkgs, ... }:
-    let
-      inherit (lib.lists) singleton;
-    in
-    {
-      packages = singleton pkgs.cinny-desktop;
     };
 
   # TODO
