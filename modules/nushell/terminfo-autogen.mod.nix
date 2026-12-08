@@ -253,29 +253,28 @@ in
           [ $"($header)," ...$body "" ] | str join (char newline)
         }
 
-        export def --env main [--force] {
+        export def --env main [] {
           if not ($nu.is-interactive and (is-terminal --stdin) and (is-terminal --stdout)) { return }
-
-          let directory = $env.XDG_DATA_HOME?
-          | default ($nu.home-dir | path join ".local" "share")
-          | path join "terminfo"
 
           let terminal = [ ("TN" | xtgettcap query) (xtversion query) ]
           | query term
           | {
             name: ($in | xtgettcap parse | get --optional TN | default "unknown")
-            version: ($in | xtversion parse | str replace --all --regex '[\p{C}|,]' ' ' | str trim)
+            version: ($in | xtversion parse)
           }
-          | insert header { $"($in.name)|auto generated(if ($in.version | is-not-empty) { $" for ($in.version)" })" }
+          | insert header {|terminal|
+            $terminal.version
+            | str replace --all --regex '[\p{C}|,]' ' '
+            | str trim
+            | if ($in | is-not-empty) { $" for ($in)" }
+            | $"($terminal.name)|auto generated($in)"
+          }
 
-          let stale = $force or not ($terminal.name
-          | str substring 0..<1
-          | [ $in ($in | encode utf-8 | encode hex --lower) ]
-          | each {|subdir| $directory | path join $subdir $terminal.name }
-          | where { path exists }
-          | any { open --raw $in | bytes at 12.. | bytes starts-with ($"($terminal.header)(char nul)" | encode utf-8) })
+          let directory = $env.XDG_CACHE_HOME?
+          | default ($nu.home-dir | path join ".cache")
+          | path join "terminfo" ($terminal.header | hash sha256)
 
-          if $stale {
+          if not ($directory | path exists) {
             capabilities
             | columns
             | each { xtgettcap query }
