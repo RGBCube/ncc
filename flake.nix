@@ -8,8 +8,15 @@
     ];
 
     builders-use-substitutes = true;
+    download-buffer-size = 67108864;
+    eval-cores = 0;
     flake-registry = "";
     http-connections = 50;
+    http3 = true;
+    keep-going = true;
+    lazy-trees = true;
+    log-format = "tui";
+    max-substitution-jobs = 32;
     sandbox = true;
     show-trace = true;
     trusted-users = [
@@ -29,6 +36,15 @@
   inputs.nix-darwin = {
     url = "github:nix-darwin/nix-darwin?ref=pull/1765/merge";
     inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  inputs.determinate-nix = {
+    url = "github:RGBCube/nix-src/main--nix-progress";
+    inputs.flake-parts.follows = "flake-parts";
+    inputs.git-hooks-nix.follows = "";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.nixpkgs-23-11.follows = "";
+    inputs.nixpkgs-regression.follows = "";
   };
 
   inputs.nixos-facter = {

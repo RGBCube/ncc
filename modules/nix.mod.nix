@@ -37,6 +37,62 @@ in
     }
   );
 
+  config.flake.overlays.nix = _: prev: {
+    nix = self.packages.${prev.stdenv.hostPlatform.system}.nix;
+  };
+
+  config.perSystem =
+    { inputs', lib, ... }:
+    let
+      inherit (lib.attrsets) optionalAttrs;
+      inherit (lib.lists) filter;
+      inherit (lib.strings) hasPrefix;
+
+      pkgs = inputs'.nixpkgs.legacyPackages;
+      extended = pkgs.extend inputs.determinate-nix.overlays.internal;
+    in
+    {
+      _module.args.pkgs = pkgs.extend self.overlays.nix;
+
+      packages.nix =
+        (extended.nixComponents2.nix-everything.overrideScope (
+          _: prev:
+          {
+            opentelemetry-cpp = pkgs.emptyDirectory;
+            sentry-native = pkgs.emptyDirectory;
+            wasmtime = null;
+
+            nix-store = (prev.nix-store.override { enableWasm = false; }).overrideAttrs {
+              mesonBuildDir = "meson-build-dir";
+            };
+            nix-expr = prev.nix-expr.override { enableWasm = false; };
+
+            nix-cli = prev.nix-cli.overrideAttrs (prevAttrs: {
+              buildInputs = prevAttrs.buildInputs |> filter (package: package != pkgs.emptyDirectory);
+
+              mesonFlags =
+                filter (
+                  flag:
+                  !(hasPrefix "-Dsentry=" flag)
+                  && !(hasPrefix "-Dotel=" flag)
+                  && !(hasPrefix "-Dcrashpad-handler=" flag)
+                ) prevAttrs.mesonFlags
+                ++ [
+                  "-Dsentry=disabled"
+                  "-Dotel=disabled"
+                ];
+            });
+          }
+          // optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+            # TODO: Remove once libgit2's `checkout::icase::overwrites_links_for_folders_when_forced` test passes on APFS.
+            libgit2 = extended.nixDependencies2.libgit2.overrideAttrs { doCheck = false; };
+          }
+        )).overrideAttrs
+          {
+            doCheck = false;
+          };
+    };
+
   config.commonModules.nix =
     {
       config,
@@ -58,6 +114,8 @@ in
       inherit (lib.types) isType;
     in
     {
+      nixpkgs.overlays = singleton self.overlays.nix;
+
       environment.systemPackages = [
         pkgs.dix
         pkgs.nix-output-monitor
@@ -66,8 +124,6 @@ in
       system = optionalAttrs config.nixpkgs.hostPlatform.isLinux {
         disableInstallerTools = true;
       };
-
-      nix.package = pkgs.nixVersions.latest;
 
       nix.settings =
         (import <| self + /flake.nix).nixConfig
