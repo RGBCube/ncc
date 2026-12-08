@@ -3,18 +3,18 @@ let
   inherit (lib.lists) singleton;
 in
 {
-  flake.nixosModules.shell = self.nixosModules.terminfo-autogen;
-  flake.nixosModules.terminfo-autogen = {
+  flake.nixosModules.shell = self.nixosModules.terminfo;
+  flake.nixosModules.terminfo = {
     disabledModules = singleton "config/terminfo.nix";
   };
 
-  flake.homeModules.shell = self.homeModules.terminfo-autogen;
-  flake.homeModules.terminfo-autogen =
+  flake.homeModules.shell = self.homeModules.terminfo;
+  flake.homeModules.terminfo =
     { pkgs, lib, ... }:
     let
       inherit (lib.meta) getExe';
 
-      terminfo-autogen = pkgs.writeTextDir "terminfo-autogen.nu" /* nu */ ''
+      terminfo = pkgs.writeTextDir "terminfo.nu" /* nu */ ''
         def capabilities []: nothing -> record {
           {
             standard: {
@@ -212,7 +212,7 @@ in
           | into record
         }
 
-        def terminfo-escape []: string -> string {
+        def escape []: string -> string {
           const DEL = char --integer 0x7f
 
           # XTGETTCAP returns printable terminfo escapes (\E, \r, \n, \,, \:, \\)
@@ -230,7 +230,7 @@ in
           | str join
         }
 
-        def build-terminfo-source [--header: string]: record -> string {
+        def build [--header: string]: record -> string {
           let capabilities = $in
           let CAPABILITIES = capabilities
 
@@ -239,12 +239,12 @@ in
           | items {|capability, value| match ($CAPABILITIES | get $capability) {
             bool => $capability
             num => $"($capability)#($value)"
-            str => $"($capability)=($value | terminfo-escape)"
+            str => $"($capability)=($value | escape)"
             any => {
               match $value {
                 true | "" => $capability
                 $value if ($value =~ '^(?:0x[0-9a-fA-F]+|[0-9]+)$') => $"($capability)#($value)"
-                $value => $"($capability)=($value | terminfo-escape)"
+                $value => $"($capability)=($value | escape)"
               }
             }
           } }
@@ -253,7 +253,8 @@ in
           [ $"($header)," ...$body "" ] | str join (char newline)
         }
 
-        export def --env main [] {
+        # Compile a terminfo file from the current terminal's XTGETTCAP responses and load them into the environment.
+        export def --env load []: nothing -> nothing {
           if not ($nu.is-interactive and (is-terminal --stdin) and (is-terminal --stdout)) { return }
 
           let terminal = [ ("TN" | xtgettcap query) (xtversion query) ]
@@ -280,33 +281,35 @@ in
             | each { xtgettcap query }
             | query term
             | xtgettcap parse
-            | build-terminfo-source --header $terminal.header
+            | build --header $terminal.header
             | ^${getExe' pkgs.ncurses "tic"} -xo (do { mkdir $directory; $directory }) -
           }
 
           hide-env --ignore-errors TERMINFO_DIRS TERMINFO TERMCAP TERMPATH
-          $env.TERMINFO = $directory
-          $env.TERM = $terminal.name
+          load-env {
+            TERMINFO: $directory
+            TERM: $terminal.name
+          }
         }
       '';
     in
     {
       xdg.config.files."nushell/config.nu".text = "source ${
-        pkgs.writeText "terminfo-autogen.nu" /* nu */ ''
-          use ${terminfo-autogen}/terminfo-autogen.nu
+        pkgs.writeText "terminfo.nu" /* nu */ ''
+          use ${terminfo}/terminfo.nu
 
           $env.config.hooks.pre_prompt ++= [{
-            __terminfo_autogen: true
+            __terminfo: true
             code: {||
               $env.config.hooks.pre_prompt = $env.config.hooks.pre_prompt
-              | where { try { $in.__terminfo_autogen? } | default false | not $in }
+              | where { try { $in.__terminfo? } | default false | not $in }
 
               let watchdog = job spawn --auto-kill {
                 sleep 2sec
-                print --stderr --no-newline $"(char cr)(ansi cyan_bold)terminfo-autogen:(ansi reset) waiting for terminal response, C-c to cancel terminfo generation(char crlf)"
+                print --stderr --no-newline $"(char cr)(ansi yellow_bold)terminfo:(ansi reset) waiting for terminal response, (ansi magenta)C-c(ansi reset) to cancel terminfo generation(char crlf)"
               }
 
-              try { terminfo-autogen } finally { try { job kill $watchdog } }
+              try { terminfo load } finally { try { job kill $watchdog } }
             }
           }]
         ''
