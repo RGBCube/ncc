@@ -15,7 +15,7 @@
     http3 = true;
     keep-going = true;
     lazy-trees = true;
-    log-format = "tui";
+    log-format = "tui-tree";
     max-substitution-jobs = 32;
     sandbox = true;
     show-trace = true;

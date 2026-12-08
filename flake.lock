@@ -151,11 +151,11 @@
         "nixpkgs-regression": []
       },
       "locked": {
-        "lastModified": 1796770485,
-        "narHash": "sha256-cxSKPD+4p4/QmpQYN6LYJtSmCOz+kx/qpkeexIVqIQc=",
+        "lastModified": 1796782715,
+        "narHash": "sha256-vnwX3ez4tuysfWLY/2pIxQgfu2j/dbEo3hhBXYKbrP8=",
         "owner": "RGBCube",
         "repo": "nix-src",
-        "rev": "acd047fd2ed3f2135824dde8c6902687c6890af3",
+        "rev": "8e0e4815072c780f4143002ed47aadcf23486691",
         "type": "github"
       },
       "original": {
