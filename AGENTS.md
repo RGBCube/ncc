@@ -66,3 +66,24 @@ Never use `git`. Instead of `git add`, use `jj file track`.
   only OK for interactive use. (and never when providing scripts to the user)
 - Never use `toString` for paths that need to preserve derivation contexts.
   Always `"${path}"`.
+
+# Nushell Style Rules
+
+- Never use bounded `..` ranges. Always use explicit `..<` (exclusive) or `..=`
+  (inclusive), e.g. `0..<1` or `0..=9`, never `0..0` or `0..9`.
+- Prefer range + `each` (`0..=9 | each { $"u($in)" }`) over `str expand`
+  (`"u{0..9}" | str expand`) for generating sequences.
+- Prefer `ansi` and `char` built-ins (`ansi escape`, `ansi string_terminator`,
+  `ansi --escape ...`, `char nul`, `char tab`, `char space`) over raw escape or
+  control literals (`"\e"`, `"\u{0}"`, `"\t"`).
+- Keep helper `const` bindings local to the function that uses them rather than
+  at module top level when they aren't shared across the module.
+- Prefer `items` and `into record` over `transpose` when building or reshaping
+  records.
+
+# General Style Rules
+
+- Avoid overly defensive or fuzzy parsing (`try`, redundant `uniq-by`, fallback
+  checks for impossible states) when strict, spec-correct logic works.
+- Keep helper functions focused on one concern; do consumer-specific
+  sanitization at the call site, not inside a generic query/parser helper.
