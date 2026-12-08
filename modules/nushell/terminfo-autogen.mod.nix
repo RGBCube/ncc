@@ -15,160 +15,275 @@ in
       inherit (lib.meta) getExe';
 
       terminfo-autogen = pkgs.writeTextDir "terminfo-autogen.nu" /* nu */ ''
-        const CAPABILITIES = {
-          am: bool, bce: bool, ccc: bool, eo: bool, hs: bool, km: bool, mc5i: bool, mir: bool,
-          msgr: bool, npc: bool, xenl: bool, AX: bool, Tc: bool, Su: bool, XT: bool, fullkbd: bool,
+        def capabilities []: nothing -> record {
+          {
+            standard: {
+              bool: [
+                # DISPLAY & TERMINAL
+                am      bce     bw      ccc     da      db      eo      eslok
+                gn      hls     hs      hz      in      km      mc5i    mir
+                msgr    ndscr   npc     nrrmc   nxon    os      sam     ul
+                xenl    xhp     xhpa    xon     xsb     xt      xvpa
 
-          colors: num, cols: num, it: num, lines: num, pairs: num,
+                # PRINTER & HARDCOPY
+                chts    cpix    crxm    daisy   hc      lpix
+              ]
 
-          acsc: str, bel: str, blink: str, bold: str, cbt: str, civis: str, clear: str, cnorm: str,
-          cr: str, csr: str, cub: str, cub1: str, cud: str, cud1: str, cuf: str, cuf1: str, cup: str,
-          cuu: str, cuu1: str, cvvis: str, dch: str, dch1: str, dim: str, dl: str, dl1: str, dsl: str,
-          ech: str, ed: str, el: str, el1: str, flash: str, fsl: str, home: str, hpa: str, ht: str,
-          hts: str, ich: str, ich1: str, il: str, il1: str, ind: str, indn: str, initc: str, invis: str,
-          is2: str, kb2: str, mc0: str, mc4: str, mc5: str, meml: str, memu: str, nel: str, oc: str,
-          op: str, rc: str, rep: str, rev: str, ri: str, rin: str, ritm: str, rmacs: str, rmam: str,
-          rmcup: str, rmir: str, rmkx: str, rmm: str, rmso: str, rmul: str, rmxx: str, rs1: str,
-          rs2: str, sc: str, setab: str, setaf: str, setrgbb: str, setrgbf: str, sgr: str, sgr0: str,
-          sitm: str, smacs: str, smam: str, smcup: str, smir: str, smkx: str, smm: str, smso: str,
-          smul: str, smxx: str, tbc: str, tsl: str, u6: str, u7: str, u8: str, u9: str, vpa: str,
-          Ss: str, Se: str, Ms: str, Cs: str, Cr: str, Smulx: str, Setulc: str, Sync: str, BD: str,
-          BE: str, PS: str, PE: str, XM: str, xm: str, RV: str, rv: str, XR: str, xr: str, Enmg: str,
-          Dsmg: str, Clmg: str, Cmg: str, E3: str, fe: str, fd: str, kxIN: str, kxOUT: str, kbs: str,
-          kcbt: str, kcub1: str, kcud1: str, kcuf1: str, kcuu1: str, kdch1: str, kend: str, kent: str,
-          kind: str, kri: str,
+              num: [
+                # DISPLAY & MOUSE
+                btns    colors  cols    it      lh      lines   lm      lw
+                ma      ncv     nlab    pairs   pb      vt      wnum    wsl
+                xmc
 
-          kf1:  str, kf2:  str, kf3:  str, kf4:  str, kf5:  str, kf6:  str, kf7:  str, kf8:  str,
-          kf9:  str, kf10: str, kf11: str, kf12: str, kf13: str, kf14: str, kf15: str, kf16: str,
-          kf17: str, kf18: str, kf19: str, kf20: str, kf21: str, kf22: str, kf23: str, kf24: str,
-          kf25: str, kf26: str, kf27: str, kf28: str, kf29: str, kf30: str, kf31: str, kf32: str,
-          kf33: str, kf34: str, kf35: str, kf36: str, kf37: str, kf38: str, kf39: str, kf40: str,
-          kf41: str, kf42: str, kf43: str, kf44: str, kf45: str, kf46: str, kf47: str, kf48: str,
-          kf49: str, kf50: str, kf51: str, kf52: str, kf53: str, kf54: str, kf55: str, kf56: str,
-          kf57: str, kf58: str, kf59: str, kf60: str, kf61: str, kf62: str, kf63: str,
+                # PRINTER & BIT-IMAGE
+                bitwin  bitype  bufsz   cps     maddr   mcs     mjump   mls
+                npins   orc     orhi    orl     orvi    spinh   spinv   widcs
+              ]
 
-          khome: str, kich1: str, kmous: str, knp: str, kpp: str,
+              str: [
+                # CURSOR & MOTION
+                cbt     civis   cnorm   cr      cub     cub1    cud     cud1
+                cuf     cuf1    cup     cuu     cuu1    cvvis   ff      hd
+                home    hpa     ht      hts     hu      ind     indn    ll
+                mrcup   nel     rc      ri      rin     sc      tbc     vpa
 
-          kDC: str, kDC3: str, kDC4: str, kDC5: str, kDC6: str, kDC7: str, kDN: str, kDN3: str,
-          kDN4: str, kDN5: str, kDN6: str, kDN7: str, kEND: str, kEND3: str, kEND4: str, kEND5: str,
-          kEND6: str, kEND7: str, kHOM: str, kHOM3: str, kHOM4: str, kHOM5: str, kHOM6: str, kHOM7: str,
+                # SCREEN & EDITING
+                bel     clear   dch     dch1    dl      dl1     ech     ed
+                el      el1     flash   ich     ich1    il      il1     rep
+                rmdc    rmir    smdc    smir
 
-          kIC: str, kIC3: str, kIC4: str, kIC5: str, kIC6: str, kIC7: str,
+                # ATTRIBUTES & COLOR
+                blink   bold    colornm dim     ehhlm   elhlm   elohlm  erhlm
+                ethlm   evhlm   initc   initp   invis   oc      op      prot
+                rev     ritm    rmso    rmul    scp     setab   setaf   setb
+                setf    sgr     sgr0    sgr1    sitm    smso    smul    uc
 
-          kLFT: str, kLFT3: str, kLFT4: str, kLFT5: str, kLFT6: str, kLFT7: str,
+                # MARGINS, WINDOWS, CLOCK & STATUS LINE
+                csr     cwin    dclk    dsl     fsl     mgc     rmclk   sclk
+                smgb    smgbp   smgl    smglp   smglr   smgr    smgrp   smgt
+                smgtb   smgtp   tsl     wind    wingo
 
-          kNXT: str, kNXT3: str, kNXT4: str, kNXT5: str, kNXT6: str, kNXT7: str,
+                # INIT, RESET, CHARSETS & MODES
+                acsc    cmdch   csin    csnm    devt    dispc   enacs   if
+                ip      iprog   is1     is2     is3     pad     pctrm   rf
+                rfi     rmacs   rmam    rmcup   rmkx    rmm     rmp     rmpch
+                rmsc    rmxon   rs1     rs2     rs3     scesa   scesc   scs
+                smacs   smam    smcup   smkx    smm     smpch   smsc    smxon
+                xoffc   xonc
+                ...(0..=3 | each { $"s($in)ds" })
 
-          kPRV: str, kPRV3: str, kPRV4: str, kPRV5: str, kPRV6: str, kPRV7: str,
+                # MOUSE & USER STRINGS
+                getm    minfo   reqmp
+                ...(0..=9 | each { $"u($in)" })
 
-          kRIT: str, kRIT3: str, kRIT4: str, kRIT5: str, kRIT6: str, kRIT7: str,
+                # KEYS
+                ka1     ka3     kb2     kbeg    kbs     kc1     kc3     kcan
+                kcbt    kclo    kclr    kcmd    kcpy    kcrt    kctab   kcub1
+                kcud1   kcuf1   kcuu1   kdch1   kdl1    ked     kel     kend
+                kent    kext    kfnd    khlp    khome   khts    kich1   kil1
+                kind    kll     kmous   kmov    kmrk    kmsg    knp     knxt
+                kopn    kopt    kpp     kprt    kprv    krdo    kref    kres
+                krfr    kri     krmir   krpl    krst    ksav    kslt    kspd
+                ktbc    kund
 
-          kUP: str, kUP3: str, kUP4: str, kUP5: str, kUP6: str, kUP7: str,
-        }
+                # SHIFTED KEYS
+                kBEG    kCAN    kCMD    kCPY    kCRT    kDC     kDL     kEND
+                kEOL    kEXT    kFND    kHLP    kHOM    kIC     kLFT    kMOV
+                kMSG    kNXT    kOPT    kPRT    kPRV    kRDO    kRES    kRIT
+                kRPL    kSAV    kSPD    kUND
 
-        def xtgettcap [capabilities: list<string>]: nothing -> record {
-          # Query in small batches so responses never overflow the PTY input buffer,
-          # using a DSR (\e[5n) sentinel per batch whose fixed response (\e[0n)
-          # cannot appear in DCS hex payloads.
-          $capabilities
-          | chunks 16
-          | each --flatten {|batch|
-            let query = $batch
-            | each { $"\eP+q($in | encode utf-8 | encode hex --lower)\e\\" }
-            | append "\e[5n"
-            | str join
+                # FUNCTION KEYS
+                ...(0..=63 | each { $"kf($in)" })
 
-            term query $query --terminator "\e[0n"
-            | decode utf-8
-            | split row "\e\\"
-            | each --flatten {
-              parse --regex '\x1bP1\+r(?<entries>.+)'
-              | get entries
-              | each --flatten { split row ";" }
+                # SOFT LABELS & PROGRAMMABLE KEYS
+                fln     pfkey   pfloc   pfx     pfxl    pln     rmln    smln
+                ...(0..=10 | each { $"lf($in)" })
+
+                # PRINTER, HARDCOPY & BIT-IMAGE
+                bicr    binel   birep   chr     cpi     cvr     defbi   defc
+                docr    endbi   lpi     mc0     mc4     mc5     mc5p    mcub
+                mcub1   mcud    mcud1   mcuf    mcuf1   mcuu    mcuu1   mhpa
+                mvpa    porder  rbim    rcsd    rlm     rmicm   rshm    rsubm
+                rsupm   rum     rwidm   sbim    scsd    sdrfq   setcolor slength
+                slines  slm     smicm   snlq    snrmq   sshm    ssubm   ssupm
+                subcs   sum     supcs   swidm   zerom
+
+                # TELEPHONY
+                dial    hook    hup     pause   pulse   qdial   tone    wait
+              ]
+            }
+
+            ncurses: {
+              bool: [ NQ ]
+              num:  [ CO      U8 ]
+              any:  [ RGB ]
+              str:  [
+                E3      TS      XM      grbom   gsbom   meml    memu    rmxx
+                setrgbb setrgbf smxx    xm
+              ]
+            }
+
+            xterm: {
+              bool: [ XT ]
+              str:  [
+                kDN     kUP
+                ...([ DC DN END HOM IC LFT NXT PRV RIT UP ] | each --flatten {|key| 3..=7 | each { $"k($key)($in)" } })
+                kp5     kpADD   kpCMA   kpDIV   kpDOT   kpMUL   kpSUB   kpZRO
+              ]
+            }
+
+            tmux: {
+              bool: [ Su      Tc ]
+              str:  [
+                Cr      Cs      Hls     Ms      Se      Setulc  Smulx   Ss
+                Sync
+              ]
+            }
+
+            screen: {
+              bool: [ AN      AX      C8      G0 ]
+              str:  [ C0      CE      CS      E0      S0 ]
+            }
+
+            mintty: {
+              str: [ Rmol    Smol    blink2  norm    opaq    setal   smul2 ]
+            }
+
+            kitty: {
+              bool: [ fullkbd ]
+            }
+
+            vim: {
+              str: [
+                BD      BE      Clmg    Cmg     Dsmg    Enmg    PE      PS
+                RV      XR      fd      fe      kxIN    kxOUT   rv      xr
+              ]
+            }
+
+            termcap: {
+              bool: [ OTbs    OTpt ]
             }
           }
-          | each {|entry| try { match ($entry | split row "=" --number 2) {
-            [$key, $value] => {
-              name: ($key | decode hex | decode utf-8)
-              value: ($value | decode hex | decode utf-8)
-            }
-            [$key] => {
-              name: ($key | decode hex | decode utf-8)
-              value: true
-            }
-          } } }
-          | compact
-          | uniq-by name
-          | if ($in | is-empty) { {} } else { transpose --header-row --as-record }
+          | values
+          | each --flatten { items {|type, names| $names | each { [$in $type] } } }
+          | flatten
+          | into record
+        }
+
+        def "query term" [--dcs]: oneof<string, list<string>> -> list<string> {
+          const DCS = $"(ansi escape)P"
+          const DSR_QUERY = ansi --escape "5n"
+          const DSR_REPLY = ansi --escape "0n"
+
+          [$in]
+          | flatten
+          | if $dcs { each { $"($DCS)($in)(ansi string_terminator)" } } else { $in }
+          | chunks 16 # In batches to not fill the PTY input buffer.
+          | each --flatten {
+            term query $"($in | str join)($DSR_QUERY)" --terminator $DSR_REPLY
+            | decode utf-8
+            | split row (ansi string_terminator)
+            | drop 1
+            | each --flatten { split row $DCS | skip 1 | last 1 }
+          }
         }
 
         def xtversion []: nothing -> string {
-          term query "\e[>0q\e[5n" --terminator "\e[0n"
-          | decode utf-8
-          | parse --regex '\x1bP>\|(?<version>[^\x1b]+)'
-          | get 0?.version?
+          const XTVERSION = ansi --escape ">0q"
+
+          $XTVERSION
+          | query term
+          | where { str starts-with ">|" }
+          | get 0?
           | default ""
-          | str replace --all --regex '[|,]' ' '
-          | str trim
+          | str substring 2..
+        }
+
+        def xtgettcap []: oneof<string, list<string>> -> record {
+          [$in]
+          | flatten
+          | each { $"+q($in | encode utf-8 | encode hex --lower)" }
+          | query term --dcs
+          | where { str starts-with "1+r" }
+          | each --flatten { str substring 3.. | split row ";" }
+          | each { match ($in | split row "=" --number 2) {
+            [$key $value] => [ ($key | decode hex | decode utf-8) ($value | decode hex | decode utf-8) ]
+            [$key       ] => [ ($key | decode hex | decode utf-8) true                                 ]
+          } }
+          | into record
         }
 
         def terminfo-escape []: string -> string {
+          const DEL = char --integer 0x7f
+
           # XTGETTCAP returns printable terminfo escapes (\E, \r, \n, \,, \:, \\)
           # already escaped for parameterized capabilities, so only escape raw
           # control bytes here.
-          split chars
-          | each {|character|
-            match $character {
-              "\u{0}" => '\200'
-              "\e" => '\E'
-              "\u{7f}" => '^?'
-              $c if $c < ' ' => $"^(char --integer (($c | encode utf-8 | into int) + 64))"
-              _ => $character
-            }
-          }
+          $in
+          | split chars
+          | each { match $in {
+            $char if $char == (char nul)    => '\200'
+            $char if $char == (ansi escape) => '\E'
+            $char if $char == $DEL          => '^?'
+            $char if $char <  (char space)  => $"^($char | encode utf-8 | into int | $in + 64 | char --integer $in)"
+            $char => $char
+          } }
           | str join
         }
 
-        def build-terminfo-source [header: string, capabilities: record]: nothing -> string {
+        def build-terminfo-source [--header: string]: record -> string {
+          let capabilities = $in
+          let CAPABILITIES = capabilities
+
           let body = $capabilities
           | record where --keys { $in in $CAPABILITIES }
           | items {|capability, value| match ($CAPABILITIES | get $capability) {
             bool => $capability
             num => $"($capability)#($value)"
             str => $"($capability)=($value | terminfo-escape)"
+            any => {
+              match $value {
+                true | "" => $capability
+                $value if ($value =~ '^(?:0x[0-9a-fA-F]+|[0-9]+)$') => $"($capability)#($value)"
+                $value => $"($capability)=($value | terminfo-escape)"
+              }
+            }
           } }
-          | each { $"\t($in)," }
+          | each { $"(char tab)($in)," }
 
           [ $"($header)," ...$body "" ] | str join (char newline)
         }
 
-        export def --env main [
-          --force # Regenerate even if the cached terminfo is fresh.
-        ] {
+        export def --env main [--force] {
           if not ($nu.is-interactive and (is-terminal --stdin) and (is-terminal --stdout)) { return }
 
           let directory = $env.XDG_DATA_HOME?
           | default ($nu.home-dir | path join ".local" "share")
           | path join "terminfo"
 
-          let name = xtgettcap [ "TN" ] | get --optional TN
+          let name = "TN" | xtgettcap | get --optional TN
           if ($name | is-empty) { return }
 
-          let version = xtversion
+          let version = xtversion | str replace --all --regex '[\p{C}|,]' ' ' | str trim
           let header = $"($name)|auto-generated(if ($version | is-not-empty) { $" for ($version)" })"
 
-          let cached = glob ($directory | path join "*" $name) | get 0?
-          let stale = $force or ($cached | is-empty) or (open --raw $cached | bytes index-of ($"($header)\u{0}" | encode utf-8) | $in == -1)
+          let stale = $force or not ($name
+          | str substring 0..<1
+          | [ $in ($in | encode utf-8 | encode hex --lower) ]
+          | each {|subdir| $directory | path join $subdir $name }
+          | where { path exists }
+          | any { open --raw $in | bytes at 12.. | bytes starts-with ($"($header)(char nul)" | encode utf-8) })
 
           if $stale {
-            let capabilities = xtgettcap ($CAPABILITIES | columns)
-            if ($capabilities | is-empty) { return }
-
-            mkdir $directory
-            build-terminfo-source $header $capabilities | ^${getExe' pkgs.ncurses "tic"} -x -o $directory -
+            capabilities
+            | columns
+            | xtgettcap
+            | if ($in | is-not-empty) { $in } else { return }
+            | build-terminfo-source --header $header
+            | ^${getExe' pkgs.ncurses "tic"} -xo (do { mkdir $directory; $directory }) -
           }
 
-          hide-env --ignore-errors TERMINFO_DIRS TERMINFO
+          hide-env --ignore-errors TERMINFO_DIRS TERMINFO TERMCAP TERMPATH
           $env.TERMINFO = $directory
           $env.TERM = $name
         }
