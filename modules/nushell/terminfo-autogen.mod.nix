@@ -170,14 +170,13 @@ in
           | into record
         }
 
-        def "query term" [--dcs]: oneof<string, list<string>> -> list<string> {
+        def "query term" []: oneof<string, list<string>> -> list<string> {
           const DCS = $"(ansi escape)P"
           const DSR_QUERY = ansi --escape "5n"
           const DSR_REPLY = ansi --escape "0n"
 
           [$in]
           | flatten
-          | if $dcs { each { $"($DCS)($in)(ansi string_terminator)" } } else { $in }
           | chunks 16 # In batches to not fill the PTY input buffer.
           | each --flatten {
             term query $"($in | str join)($DSR_QUERY)" --terminator $DSR_REPLY
@@ -188,23 +187,23 @@ in
           }
         }
 
-        def xtversion []: nothing -> string {
-          const XTVERSION = ansi --escape ">0q"
+        def "xtversion query" []: nothing -> string {
+          ansi --escape ">0q"
+        }
 
-          $XTVERSION
-          | query term
-          | where { str starts-with ">|" }
+        def "xtversion parse" []: list<string> -> string {
+          where { str starts-with ">|" }
           | get 0?
           | default ""
           | str substring 2..
         }
 
-        def xtgettcap []: oneof<string, list<string>> -> record {
-          [$in]
-          | flatten
-          | each { $"+q($in | encode utf-8 | encode hex --lower)" }
-          | query term --dcs
-          | where { str starts-with "1+r" }
+        def "xtgettcap query" []: string -> string {
+          $"(ansi escape)P+q($in | encode utf-8 | encode hex --lower)(ansi string_terminator)"
+        }
+
+        def "xtgettcap parse" []: list<string> -> record {
+          where { str starts-with "1+r" }
           | each --flatten { str substring 3.. | split row ";" }
           | each { match ($in | split row "=" --number 2) {
             [$key $value] => [ ($key | decode hex | decode utf-8) ($value | decode hex | decode utf-8) ]
@@ -261,31 +260,34 @@ in
           | default ($nu.home-dir | path join ".local" "share")
           | path join "terminfo"
 
-          let name = "TN" | xtgettcap | get --optional TN
-          if ($name | is-empty) { return }
+          let terminal = [ ("TN" | xtgettcap query) (xtversion query) ]
+          | query term
+          | {
+            name: ($in | xtgettcap parse | get --optional TN | default "unknown")
+            version: ($in | xtversion parse | str replace --all --regex '[\p{C}|,]' ' ' | str trim)
+          }
+          | insert header { $"($in.name)|auto generated(if ($in.version | is-not-empty) { $" for ($in.version)" })" }
 
-          let version = xtversion | str replace --all --regex '[\p{C}|,]' ' ' | str trim
-          let header = $"($name)|auto-generated(if ($version | is-not-empty) { $" for ($version)" })"
-
-          let stale = $force or not ($name
+          let stale = $force or not ($terminal.name
           | str substring 0..<1
           | [ $in ($in | encode utf-8 | encode hex --lower) ]
-          | each {|subdir| $directory | path join $subdir $name }
+          | each {|subdir| $directory | path join $subdir $terminal.name }
           | where { path exists }
-          | any { open --raw $in | bytes at 12.. | bytes starts-with ($"($header)(char nul)" | encode utf-8) })
+          | any { open --raw $in | bytes at 12.. | bytes starts-with ($"($terminal.header)(char nul)" | encode utf-8) })
 
           if $stale {
             capabilities
             | columns
-            | xtgettcap
-            | if ($in | is-not-empty) { $in } else { return }
-            | build-terminfo-source --header $header
+            | each { xtgettcap query }
+            | query term
+            | xtgettcap parse
+            | build-terminfo-source --header $terminal.header
             | ^${getExe' pkgs.ncurses "tic"} -xo (do { mkdir $directory; $directory }) -
           }
 
           hide-env --ignore-errors TERMINFO_DIRS TERMINFO TERMCAP TERMPATH
           $env.TERMINFO = $directory
-          $env.TERM = $name
+          $env.TERM = $terminal.name
         }
       '';
     in
@@ -300,7 +302,12 @@ in
               $env.config.hooks.pre_prompt = $env.config.hooks.pre_prompt
               | where { try { $in.__terminfo_autogen? } | default false | not $in }
 
-              terminfo-autogen
+              let watchdog = job spawn --auto-kill {
+                sleep 2sec
+                print --stderr --no-newline $"(char cr)(ansi cyan_bold)terminfo-autogen:(ansi reset) waiting for terminal response, C-c to cancel terminfo generation(char crlf)"
+              }
+
+              try { terminfo-autogen } finally { try { job kill $watchdog } }
             }
           }]
         ''
