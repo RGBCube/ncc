@@ -273,16 +273,26 @@ in
 
           let directory = $env.XDG_CACHE_HOME?
           | default ($nu.home-dir | path join ".cache")
-          | path join "terminfo" ($terminal.header | hash sha256)
+          | path join "terminfo"
+          | path join ($terminal.header | hash sha256)
 
           if not ($directory | path exists) {
-            capabilities
-            | columns
-            | each { xtgettcap query }
-            | query term
-            | xtgettcap parse
-            | build --header $terminal.header
-            | ^${getExe' pkgs.ncurses "tic"} -xo (do { mkdir $directory; $directory }) -
+            let staging_directory = mktemp --directory --tmpdir-path ($directory | path dirname | tee { mkdir $in })
+
+            try {
+              capabilities
+              | columns
+              | each { xtgettcap query }
+              | query term
+              | xtgettcap parse
+              | build --header $terminal.header
+              | ^${getExe' pkgs.ncurses "tic"} -xo $staging_directory -
+
+              # TODO: Replace with mv --exact when https://github.com/nushell/nushell/pull/19779 is released.
+              ^${getExe' pkgs.uutils-coreutils-noprefix "mv"} --no-target-directory $staging_directory $directory | complete | ignore
+            } finally {
+              rm --recursive --force $staging_directory
+            }
           }
 
           hide-env --ignore-errors TERMINFO_DIRS TERMINFO TERMCAP TERMPATH
