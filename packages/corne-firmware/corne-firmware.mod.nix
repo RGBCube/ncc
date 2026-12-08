@@ -14,8 +14,8 @@ in
     in
     {
       PACKAGE = ifSupported (
-        { system, ... }:
-        inputs.zmk-nix.legacyPackages.${system}.buildSplitKeyboard {
+        { inputs', ... }:
+        inputs'.zmk-nix.legacyPackages.buildSplitKeyboard {
           name = name.render config.FQDN;
 
           src = ./.;
@@ -41,8 +41,8 @@ in
       );
 
       settings-reset.PACKAGE = ifSupported (
-        { system, ... }:
-        inputs.zmk-nix.legacyPackages.${system}.buildKeyboard {
+        { inputs', ... }:
+        inputs'.zmk-nix.legacyPackages.buildKeyboard {
           name = name.render config.settings-reset.FQDN;
 
           src = ./.;
@@ -61,14 +61,14 @@ in
       );
 
       flash.PACKAGE = ifSupported (
-        { system, ... }@args:
-        inputs.zmk-nix.packages.${system}.flash.override {
+        { inputs', ... }@args:
+        inputs'.zmk-nix.packages.flash.override {
           firmware = config.PACKAGE args;
         }
       );
 
-      update.PACKAGE = ifSupported ({ system, ... }: inputs.zmk-nix.packages.${system}.update);
+      update.PACKAGE = ifSupported ({ inputs', ... }: inputs'.zmk-nix.packages.update);
 
-      SHELL = ifSupported ({ system, ... }: inputs.zmk-nix.devShells.${system}.default);
+      SHELL = ifSupported ({ inputs', ... }: inputs'.zmk-nix.devShells.default);
     };
 }

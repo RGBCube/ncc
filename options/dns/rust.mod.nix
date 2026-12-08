@@ -189,7 +189,7 @@ in
     let
       inherit (importTOML <| config.RUST.source + "/Cargo.toml") package;
 
-      toolchainFor = system: inputs.fenix.packages.${system}.complete.toolchain;
+      toolchainFor = inputs': inputs'.fenix.packages.complete.toolchain;
 
       clippyConfigDirFor =
         pkgs:
@@ -210,7 +210,7 @@ in
         };
 
       buildRustCrateFor =
-        system: pkgs:
+        inputs': pkgs:
         pkgs.buildRustCrate.override
         <| genAttrs [
           "cargo"
@@ -218,15 +218,15 @@ in
           "rustc"
         ]
         <| const
-        <| toolchainFor system;
+        <| toolchainFor inputs';
 
       cargoNixFor =
-        { pkgs, system, ... }:
+        { inputs', pkgs, ... }:
         args:
         pkgs.callPackage (generatedCargoNixFor pkgs)
         <|
           {
-            buildRustCrateForPkgs = buildRustCrateFor system;
+            buildRustCrateForPkgs = buildRustCrateFor inputs';
           }
           // args;
     in
@@ -258,16 +258,16 @@ in
           (cargoNixFor args { release = false; }).rootCrate.build.overrideAttrs config.RUST.overrideAttrs;
 
         rustfmt.PACKAGE =
-          { pkgs, system, ... }:
+          { inputs', pkgs, ... }:
           pkgs.writeShellScriptBin "rustfmt" /* bash */ ''
-            exec ${getExe' (toolchainFor system) "rustfmt"} --config-path ${rustfmtConfigFor pkgs} "$@"
+            exec ${getExe' (toolchainFor inputs') "rustfmt"} --config-path ${rustfmtConfigFor pkgs} "$@"
           '';
 
         SHELL =
-          { pkgs, system, ... }@args:
+          { inputs', pkgs, ... }@args:
           pkgs.mkShell {
             packages = [
-              (toolchainFor system)
+              (toolchainFor inputs')
               pkgs.cargo-nextest
             ];
 
@@ -281,11 +281,11 @@ in
         check.test.CHECK = args: (cargoNixFor args { }).rootCrate.build.override { runTests = true; };
 
         check.clippy.CHECK =
-          { system, ... }@args:
+          { inputs', ... }@args:
           (cargoNixFor args {
             buildRustCrateForPkgs =
               pkgs: crate:
-              buildRustCrateFor system pkgs
+              buildRustCrateFor inputs' pkgs
               <|
                 crate
                 // optionalAttrs (crate.crateName == package.name) {
@@ -296,10 +296,10 @@ in
           }).rootCrate.build;
 
         check.fmt.CHECK =
-          { pkgs, system, ... }@args:
+          { inputs', pkgs, ... }@args:
           pkgs.runCommand (name.render config.check.fmt.FQDN)
             {
-              nativeBuildInputs = singleton <| toolchainFor system;
+              nativeBuildInputs = singleton <| toolchainFor inputs';
 
               env.RUSTFMT = getExe <| config.rustfmt.PACKAGE args;
             }
