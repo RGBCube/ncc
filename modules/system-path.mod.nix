@@ -7,6 +7,7 @@
     in
     {
       environment.profiles = mkForce [
+        "$HOME/.local/state/nix/profile"
         "/etc/profiles/per-user/$USER"
         "/run/current-system/sw"
       ];
