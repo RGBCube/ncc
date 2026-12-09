@@ -116,10 +116,7 @@ in
     {
       nixpkgs.overlays = singleton self.overlays.nix;
 
-      environment.systemPackages = [
-        pkgs.dix
-        pkgs.nix-output-monitor
-      ];
+      environment.systemPackages = singleton pkgs.dix;
 
       system = optionalAttrs config.nixpkgs.hostPlatform.isLinux {
         disableInstallerTools = true;
