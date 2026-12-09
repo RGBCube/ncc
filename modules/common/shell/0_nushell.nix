@@ -20,10 +20,14 @@ in {
   in {
     shells."0" = package;
 
+
     programs.nushell = enabled {
       inherit package;
 
       inherit environmentVariables;
+
+      # Preserve legacy.
+      loadSessionVariables = false;
 
       shellAliases = config.environment.shellAliases
         |> filterAttrs (_: value: value != null);

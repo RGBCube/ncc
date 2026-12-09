@@ -1,6 +1,6 @@
 { self, config, lib, ... }: let
   inherit (config.networking) domain;
-  inherit (lib) const enabled genAttrs head mkDefault;
+  inherit (lib) const enabled genAttrs head mkDefault mkForce;
 
   fqdn = "mail1.${domain}";
 in {
@@ -13,8 +13,11 @@ in {
     listenAddress = "[::]";
   };
 
+  # Use Knot for host DNS instead of the shared systemd-resolved setup.
+  services.resolved.enable = mkForce false;
+
   services.restic.backups = genAttrs config.services.restic.hosts <| const {
-    paths = [ config.mailserver.dkimKeyDirectory config.mailserver.mailDirectory ];
+    paths = [ config.mailserver.dkim.keyDirectory config.mailserver.storage.path ];
   };
 
   security.acme.users = [ "mail" ];
@@ -25,15 +28,13 @@ in {
     domains           = mkDefault [ domain ];
     x509.useACMEHost = head config.mailserver.domains;
 
-    # We use systemd-resolved instead of Knot Resolver.
-    localDnsResolver = false;
+    localDnsResolver = true;
 
     hierarchySeparator      = "/";
     storage.directoryLayout = "fs";
 
-    dkimKeyDirectory = "/var/lib/dkim";
-    mailDirectory    = "/var/lib/mail";
-    sieveDirectory   = "/var/lib/sieve";
+    dkim.keyDirectory = "/var/lib/dkim";
+    storage.path    = "/var/lib/mail";
 
     vmailUserName  = "mail";
     vmailGroupName = "mail";
