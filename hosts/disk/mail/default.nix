@@ -30,14 +30,15 @@ in {
 
     localDnsResolver = true;
 
-    hierarchySeparator      = "/";
-    storage.directoryLayout = "fs";
+    hierarchySeparator = "/";
+    dkim.keyDirectory  = "/var/lib/dkim";
 
-    dkim.keyDirectory = "/var/lib/dkim";
-    storage.path    = "/var/lib/mail";
-
-    vmailUserName  = "mail";
-    vmailGroupName = "mail";
+    storage = {
+      directoryLayout = "fs";
+      path            = "/var/lib/mail";
+      owner           = "mail";
+      group           = "mail";
+    };
 
     # The mailserver at <turkiye.gov> malfunctions.
     # dmarcReporting = enabled {
@@ -48,19 +49,19 @@ in {
 
     fullTextSearch = enabled;
 
-    loginAccounts."contact@${head config.mailserver.domains}" = {
+    accounts."contact@${head config.mailserver.domains}" = {
       aliases = [ "@${head config.mailserver.domains}" ];
 
       hashedPasswordFile = config.secrets.mailPassword.path;
     };
 
-    loginAccounts."labubu@${head config.mailserver.domains}" = {
+    accounts."labubu@${head config.mailserver.domains}" = {
       aliases = [ "linuxcom-labubu@${head config.mailserver.domains}" ];
 
       hashedPasswordFile = config.secrets.mailPassword.path;
     };
 
-    loginAccounts."supercell@${head config.mailserver.domains}" = {
+    accounts."supercell@${head config.mailserver.domains}" = {
       hashedPasswordFile = config.secrets.mailSupercellPassword.path;
     };
 

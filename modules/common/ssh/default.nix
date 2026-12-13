@@ -6,7 +6,7 @@
   hosts = self.nixosConfigurations
     |> filterAttrs (_: value: value.config.services.openssh.enable)
     |> mapAttrs (_: value: {
-      user = value.config.users.users
+      User = value.config.users.users
         |> filterAttrs (_: value: value.isNormalUser)
         |> attrNames
         |> remove "backup"
@@ -14,8 +14,8 @@
         |> remove "root"
         |> head;
 
-      hostname = value.config.networking.ipv4.address;
-      port     = head value.config.services.openssh.ports;
+      HostName = value.config.networking.ipv4.address;
+      Port     = head value.config.services.openssh.ports;
     });
 in {
   secrets.sshConfig = {
@@ -37,18 +37,18 @@ in {
 
       enableDefaultConfig = false; # Deprecated.
 
-      matchBlocks = hosts // {
+      settings = hosts // {
         "*" = {
-          controlMaster       = "auto";
-          controlPath         = "${controlPath}/%r@%n:%p";
-          controlPersist      = "60m";
-          serverAliveCountMax = 2;
-          serverAliveInterval = 60;
+          ControlMaster       = "auto";
+          ControlPath         = "${controlPath}/%r@%n:%p";
+          ControlPersist      = "60m";
+          ServerAliveCountMax = 2;
+          ServerAliveInterval = 60;
 
-          setEnv.COLORTERM = "truecolor";
-          setEnv.TERM      = "xterm-256color";
+          SetEnv.COLORTERM = "truecolor";
+          SetEnv.TERM      = "xterm-256color";
 
-          identityFile = "~/.ssh/id";
+          IdentityFile = "~/.ssh/id";
         };
       };
     };
